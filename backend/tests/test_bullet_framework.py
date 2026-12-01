@@ -76,3 +76,29 @@ def test_validate_bullet_batch_handles_an_empty_batch():
     assert stats["total_bullets"] == 0
     assert stats["average_score"] == 0
     assert set(stats["framework_compliance"].values()) == {0}
+
+
+import pytest
+
+
+@pytest.mark.parametrize(
+    "jd",
+    [
+        "Manage stakeholder relationships for our Los Angeles office.",
+        "Compliance analyst role writing clean code.",
+    ],
+)
+def test_detect_company_stage_ignores_substrings_of_other_words(jd):
+    # "angel" is inside "Angeles" and "lean" is inside "clean"; neither is a stage signal.
+    assert BulletFramework.detect_company_stage(jd) == CompanyStage.ENTERPRISE
+
+
+def test_detect_company_stage_still_reads_real_signals():
+    assert (
+        BulletFramework.detect_company_stage("Angel-backed pre-seed startup, small team, rapid MVP iteration")
+        == CompanyStage.EARLY_STAGE
+    )
+    assert (
+        BulletFramework.detect_company_stage("Series B hypergrowth company scaling OKRs")
+        == CompanyStage.GROWTH_STAGE
+    )
