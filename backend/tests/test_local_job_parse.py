@@ -44,3 +44,9 @@ def test_location_keeps_abbreviated_city_names():
     job = _parse("The team sits in St. Louis, MO and hires across the team.")
 
     assert job.location == "St. Louis, MO"
+
+
+def test_single_letter_names_are_not_cities():
+    job = _parse("Strong skills in C, JS and Go. Our office is in Austin, TX.")
+
+    assert job.location == "Austin, TX"

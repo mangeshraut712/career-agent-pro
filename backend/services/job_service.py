@@ -758,7 +758,7 @@ Return ONLY valid JSON with these fields:
             r"Location:\s*([A-Z][a-zA-Z\s,]+(?:United States|[A-Z]{2}))",
             # "in <City>, <State|Country>": whole word, comma required, one line; a "." only
             # as St./Ft./Mt. so a sentence end cannot be swallowed into the city
-            r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]*)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]*))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",
+            r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",
         ]
         for pattern in loc_patterns:
             match = re.search(pattern, content[:3000])
