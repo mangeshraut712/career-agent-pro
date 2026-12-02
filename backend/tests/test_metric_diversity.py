@@ -114,6 +114,21 @@ class TestActionVerbChecker:
         assert result["unique_verbs"] == 3
         assert len(result["duplicates"]) == 0
 
+    def test_check_uniqueness_treats_case_variants_as_the_same_verb(self):
+        """'Led' and 'led' are the same verb. Case-sensitive matching reported them unique."""
+        bullets = [
+            "Led the product launch",
+            "led the migration project",
+        ]
+        result = ActionVerbChecker.check_uniqueness(bullets)
+        assert result["all_unique"] is False
+        assert result["unique_verbs"] == 1
+        dup = result["duplicates"][0]
+        assert dup["verb"] == "led"
+        assert dup["first_use"] == 1
+        assert dup["duplicate_at"] == 2
+        assert dup["suggestion"] == "Spearheaded"
+
     def test_check_uniqueness_detects_duplicates(self):
         bullets = [
             "Led the product launch",
