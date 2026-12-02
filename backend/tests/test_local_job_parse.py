@@ -32,3 +32,15 @@ def test_company_does_not_start_on_the_previous_line():
     job = _parse("Location: Austin, TX\nAcme Corp is hiring a designer for the team.")
 
     assert job.company == "Acme Corp"
+
+
+def test_location_does_not_span_a_sentence_boundary():
+    job = _parse("Strong experience in Python. Our office is in Austin, TX and we hire.")
+
+    assert job.location == "Austin, TX"
+
+
+def test_location_keeps_abbreviated_city_names():
+    job = _parse("The team sits in St. Louis, MO and hires across the team.")
+
+    assert job.location == "St. Louis, MO"
