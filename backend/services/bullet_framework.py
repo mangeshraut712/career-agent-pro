@@ -264,7 +264,8 @@ class BulletFramework:
     def _check_method(cls, bullet: str) -> bool:
         """Check if bullet describes the method used."""
         bullet_lower = bullet.lower()
-        return any(re.search(pattern, bullet_lower) for pattern in cls.METHOD_PATTERNS)
+        # Whole words only: "through" must not match "throughput", nor "with" "within"
+        return any(re.search(rf"\b{pattern}\b", bullet_lower) for pattern in cls.METHOD_PATTERNS)
     
     @classmethod
     def _check_result(cls, bullet: str) -> bool:
