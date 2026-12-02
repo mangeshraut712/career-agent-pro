@@ -637,8 +637,9 @@ Return ONLY valid JSON with these fields:
         # Extract company
         company = self._extract_company_from_url(url)
         company_patterns = [
-            r"Job Title:\s*([A-Za-z0-9\s&\.]+?)\s+(?:is\s+)?hiring",
-            r"([A-Z][A-Za-z0-9\s&\.]+?)\s+(?:is\s+)?hiring",
+            # Same-line only ([ \t], not \s): a name must not swallow the title line above it
+            r"Job Title:[ \t]*([A-Za-z0-9 \t&\.]+?)[ \t]+(?:is[ \t]+)?hiring",
+            r"([A-Z][A-Za-z0-9 \t&\.]+?)[ \t]+(?:is[ \t]+)?hiring",
             r"@\s*([A-Z][a-zA-Z0-9\s&]+)", 
             r"at\s+([A-Z][a-zA-Z0-9\s&]+)"
         ]
@@ -755,7 +756,9 @@ Return ONLY valid JSON with these fields:
         location = None
         loc_patterns = [
             r"Location:\s*([A-Z][a-zA-Z\s,]+(?:United States|[A-Z]{2}))",
-            r"in\s+([A-Z][a-zA-Z\s]+,?\s*(?:United States|USA|[A-Z]{2}))",
+            # "in <City>, <State|Country>": whole word, comma required, one line; a "." only
+            # as St./Ft./Mt. so a sentence end cannot be swallowed into the city
+            r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",
         ]
         for pattern in loc_patterns:
             match = re.search(pattern, content[:3000])

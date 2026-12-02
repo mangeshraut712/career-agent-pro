@@ -1,0 +1,52 @@
+"""The regex fallback parser must not invent a company or location."""
+from services.job_service import JobService
+
+URL = "https://www.linkedin.com/jobs/view/1"
+
+
+def _parse(content):
+    return JobService(ai_service=None)._parse_content_locally(content, URL)
+
+
+def test_location_is_not_invented_from_ordinary_prose():
+    job = _parse("Senior Engineer needed. Experience in Python and building APIs.")
+
+    assert job.location is None
+
+
+def test_location_still_found_for_city_and_state():
+    job = _parse("We have an office in Austin, TX and hire across the team.")
+
+    assert job.location == "Austin, TX"
+
+
+def test_company_does_not_swallow_the_title_line():
+    job = _parse(
+        "Job Title: Backend Engineer\n\nAcme Corp is hiring a backend engineer to build services."
+    )
+
+    assert job.company == "Acme Corp"
+
+
+def test_company_does_not_start_on_the_previous_line():
+    job = _parse("Location: Austin, TX\nAcme Corp is hiring a designer for the team.")
+
+    assert job.company == "Acme Corp"
+
+
+def test_location_does_not_span_a_sentence_boundary():
+    job = _parse("Strong experience in Python. Our office is in Austin, TX and we hire.")
+
+    assert job.location == "Austin, TX"
+
+
+def test_location_keeps_abbreviated_city_names():
+    job = _parse("The team sits in St. Louis, MO and hires across the team.")
+
+    assert job.location == "St. Louis, MO"
+
+
+def test_single_letter_names_are_not_cities():
+    job = _parse("Strong skills in C, JS and Go. Our office is in Austin, TX.")
+
+    assert job.location == "Austin, TX"
