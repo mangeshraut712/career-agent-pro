@@ -278,7 +278,7 @@ class ExportService:
 \moderncvstyle{casual}
 \moderncvcolor{blue}
 \name{""" + first_name + "}{" + last_name + r"""}
-\address{""" + escape_latex(resume.email) + r"""}
+\email{""" + escape_latex(resume.email) + r"""}
 """
             
             if resume.phone:

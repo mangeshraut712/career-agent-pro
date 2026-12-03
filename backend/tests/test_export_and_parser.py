@@ -78,7 +78,8 @@ def test_to_latex_renders_resume_export_data_models_and_escapes():
 
     latex = ExportService.to_latex(export_payload)
     assert r"\name{Ada}{Lovelace}" in latex
-    assert r"\address{ada\_lovelace@example.com}" in latex
+    assert r"\email{ada\_lovelace@example.com}" in latex
+    assert r"\address{ada\_lovelace@example.com}" not in latex
     assert r"\phone[mobile]{+1 555-0100}" in latex
     assert r"\social[linkedin]{https://linkedin.com/in/ada}" in latex
     assert r"Cut latency by 45\% \& saved \$20k." in latex
