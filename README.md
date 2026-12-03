@@ -153,7 +153,7 @@ Framed captures of the live app (current UI).
 Before you begin, ensure you have:
 
 - ✅ **Python 3.12+** ([Download](https://www.python.org/downloads/))
-- ✅ **Node.js 18+** ([Download](https://nodejs.org/))
+- ✅ **Node.js 22.12+ (22.x recommended)** ([Download](https://nodejs.org/))
 - ✅ **OpenRouter API Key** ([Get Free Key](https://openrouter.ai/keys))
 
 ### Installation
