@@ -46,8 +46,15 @@ class CoverLetterService:
         
         try:
             ai_service = AIService()
-            content = await ai_service.generate_text(prompt)
-            
+            # AIService exposes get_completion. generate_text was never a method,
+            # so this call raised AttributeError and the endpoint always 500'd.
+            content = await ai_service.get_completion(
+                prompt,
+                system_prompt="You are an expert career agent. Output only the cover letter text.",
+            )
+            if not isinstance(content, str) or content.strip().startswith('{"error"'):
+                raise RuntimeError("Cover letter generation is unavailable")
+
             # Clean up the output (remove AI artifacts)
             content = cls._clean_content(content)
             
