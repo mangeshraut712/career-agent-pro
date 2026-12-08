@@ -104,6 +104,26 @@ def clean_linkedin_title(title: str) -> str:
     return _strip_location_suffix(_strip_hiring_prefix(_strip_linkedin_suffix(title)))
 
 
+# A negation immediately before the arrangement word. "not remote", "non-remote",
+# and "isn't a remote" must not count as asking for remote work.
+# The leading \b keeps the tail of a place name such as "Fresno" or "San Bruno"
+# from being read as a negation, so "cannot" and "can't" are listed on their own.
+_NEGATED_ARRANGEMENT = re.compile(
+    r"\b(?:(?:can)?not|no|non|can't|cant|isn't|isnt|aren't|arent)\s*-?\s*(?:a\s+|an\s+)?$",
+    re.IGNORECASE,
+)
+
+
+def _arrangement_mentioned(pattern: str, content: str) -> bool:
+    """True when `pattern` matches and that match is not negated."""
+    for match in re.finditer(pattern, content, re.IGNORECASE):
+        prefix = content[max(0, match.start() - 40):match.start()]
+        if _NEGATED_ARRANGEMENT.search(prefix):
+            continue
+        return True
+    return False
+
+
 class JobService:
     def __init__(self, ai_service: AIService):
         self.ai_service = ai_service
@@ -727,13 +747,14 @@ Return ONLY valid JSON with these fields:
             if re.search(rf'\b{re.escape(skill)}\b', content, re.IGNORECASE):
                 found_skills.append(skill)
         
-        # 9. Extract Work Arrangement
+        # 9. Extract Work Arrangement. A negated mention ("not remote") does not
+        # count, so an on-site posting is not labeled Remote.
         work_arrangement = None
-        if re.search(r'\bHybrid\b', content, re.I):
+        if _arrangement_mentioned(r"\bhybrid\b", content):
             work_arrangement = "Hybrid"
-        elif re.search(r'\b(?:remote|work\s+from\s+home|wfh)\b', content, re.I):
+        elif _arrangement_mentioned(r"\b(?:remote|work\s+from\s+home|wfh)\b", content):
             work_arrangement = "Remote"
-        elif re.search(r'\b(?:on-?site|in-?office)\b', content, re.I):
+        elif _arrangement_mentioned(r"\b(?:on-?site|in-?office)\b", content):
             work_arrangement = "On-site"
         
         # 10. Extract Job Type
