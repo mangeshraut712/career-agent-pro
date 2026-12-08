@@ -755,7 +755,8 @@ Return ONLY valid JSON with these fields:
         # 12. Extract Location and Salary
         location = None
         loc_patterns = [
-            r"Location:\s*([A-Z][a-zA-Z\s,]+(?:United States|[A-Z]{2}))",
+            # Same-line only ([ \t], not \s): the value must not run past the end of its line
+            r"Location:[ \t]*([A-Z][a-zA-Z \t,]+(?:United States|[A-Z]{2}))",
             # "in <City>, <State|Country>": whole word, comma required, one line; a "." only
             # as St./Ft./Mt. so a sentence end cannot be swallowed into the city
             r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",

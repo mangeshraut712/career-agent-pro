@@ -50,3 +50,25 @@ def test_single_letter_names_are_not_cities():
     job = _parse("Strong skills in C, JS and Go. Our office is in Austin, TX.")
 
     assert job.location == "Austin, TX"
+
+
+def test_labelled_location_does_not_run_past_its_line():
+    """The 'Location:' pattern used \\s, which matches newlines.
+
+    'Location: Boston, MA' followed by later lines that end in a state code
+    came back as one location containing the text in between.
+    """
+    job = _parse(
+        "Location: Boston, MA\n\nAbout the role\nWe build things in Healthcare, US.\n"
+    )
+
+    assert job.location == "Boston, MA"
+
+
+def test_labelled_location_still_found_on_its_own_line():
+    assert _parse("Location: Austin, TX\n").location == "Austin, TX"
+    assert (
+        _parse("Location: Austin, Texas, United States\n").location
+        == "Austin, Texas, United States"
+    )
+    assert _parse("Location: New York, NY | Full-time\n").location == "New York, NY"
