@@ -50,6 +50,8 @@ def test_real_negations_are_still_negations():
         "This position is not remote.",
         "This is a non-remote role.",
         "This isn't a remote job.",
+        "You cannot work from home in this role.",
+        "You can't work from home in this role.",
     ):
         job = _parse("Job Title: Accountant\n\n" + text + "\n")
         assert job.work_arrangement != "Remote", text
