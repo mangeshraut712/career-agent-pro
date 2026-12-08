@@ -640,8 +640,8 @@ Return ONLY valid JSON with these fields:
             # Same-line only ([ \t], not \s): a name must not swallow the title line above it
             r"Job Title:[ \t]*([A-Za-z0-9 \t&\.]+?)[ \t]+(?:is[ \t]+)?hiring",
             r"([A-Z][A-Za-z0-9 \t&\.]+?)[ \t]+(?:is[ \t]+)?hiring",
-            r"@\s*([A-Z][a-zA-Z0-9\s&]+)", 
-            r"at\s+([A-Z][a-zA-Z0-9\s&]+)"
+            r"@[ \t]*([A-Z][a-zA-Z0-9 \t&]+)",
+            r"at[ \t]+([A-Z][a-zA-Z0-9 \t&]+)",
         ]
         for pattern in company_patterns:
             match = re.search(pattern, content[:2000])

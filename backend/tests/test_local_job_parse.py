@@ -72,3 +72,23 @@ def test_labelled_location_still_found_on_its_own_line():
         == "Austin, Texas, United States"
     )
     assert _parse("Location: New York, NY | Full-time\n").location == "New York, NY"
+
+
+def test_company_at_sign_does_not_run_past_its_line():
+    """The '@' and 'at' company patterns used \\s, which matches newlines.
+
+    A lone '@' on its own line took the next line as the company, and a
+    company after '@' or 'at' swallowed the lines that followed it.
+    """
+    job = _parse("Senior Backend Engineer\n@\nAcme Corp is a great place")
+
+    assert job.company != "Acme Corp is a great place"
+    assert "\n" not in job.company
+    assert _parse("Engineer @Acme Corp\nWe build things").company == "Acme Corp"
+    assert _parse("Engineer at Acme Corp\nWe build things").company == "Acme Corp"
+
+
+def test_company_after_at_sign_still_found_on_its_own_line():
+    assert _parse("Senior Backend Engineer @ Acme Corp\n").company == "Acme Corp"
+    assert _parse("Software Engineer at Initech Inc\n").company == "Initech Inc"
+    assert _parse("Data Engineer @ Hooli & Co\n").company == "Hooli & Co"
