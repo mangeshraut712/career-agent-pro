@@ -30,3 +30,26 @@ def test_explicit_remote_posting_stays_remote():
         "This is a remote role. Work from home anywhere in the United States.\n"
     )
     assert job.work_arrangement == "Remote"
+
+
+def test_place_name_ending_in_no_does_not_negate_the_arrangement():
+    """'Fresno' and 'San Bruno' end in 'no', which was read as a negation.
+
+    A posting whose arrangement follows such a place name lost its Remote or
+    Hybrid label.
+    """
+    remote = _parse("Job Title: Engineer\nLocation: Fresno\nRemote\n")
+    assert remote.work_arrangement == "Remote"
+
+    hybrid = _parse("Job Title: Engineer\nLocation: San Bruno\nHybrid\n")
+    assert hybrid.work_arrangement == "Hybrid"
+
+
+def test_real_negations_are_still_negations():
+    for text in (
+        "This position is not remote.",
+        "This is a non-remote role.",
+        "This isn't a remote job.",
+    ):
+        job = _parse("Job Title: Accountant\n\n" + text + "\n")
+        assert job.work_arrangement != "Remote", text
