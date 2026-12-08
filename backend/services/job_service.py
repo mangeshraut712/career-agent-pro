@@ -640,8 +640,11 @@ Return ONLY valid JSON with these fields:
             # Same-line only ([ \t], not \s): a name must not swallow the title line above it
             r"Job Title:[ \t]*([A-Za-z0-9 \t&\.]+?)[ \t]+(?:is[ \t]+)?hiring",
             r"([A-Z][A-Za-z0-9 \t&\.]+?)[ \t]+(?:is[ \t]+)?hiring",
-            r"@[ \t]*([A-Z][a-zA-Z0-9 \t&]+)",
-            r"at[ \t]+([A-Z][a-zA-Z0-9 \t&]+)",
+            # The gap after '@'/'at' may cross a line break (value on the next line), but the
+            # captured name uses [ \t] so it stops at the end of its own line. \bat\b so
+            # words like "Great" or "combat" are not read as "at".
+            r"@\s*([A-Z][a-zA-Z0-9 \t&]+)",
+            r"\bat\b\s+([A-Z][a-zA-Z0-9 \t&]+)",
         ]
         for pattern in company_patterns:
             match = re.search(pattern, content[:2000])
@@ -755,8 +758,9 @@ Return ONLY valid JSON with these fields:
         # 12. Extract Location and Salary
         location = None
         loc_patterns = [
-            # Same-line only ([ \t], not \s): the value must not run past the end of its line
-            r"Location:[ \t]*([A-Z][a-zA-Z \t,]+(?:United States|[A-Z]{2}))",
+            # The gap after 'Location:' may cross a line break (value on the next line), but the
+            # captured value uses [ \t] so it stops at the end of its own line
+            r"Location:\s*([A-Z][a-zA-Z \t,]+(?:United States|[A-Z]{2}))",
             # "in <City>, <State|Country>": whole word, comma required, one line; a "." only
             # as St./Ft./Mt. so a sentence end cannot be swallowed into the city
             r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",

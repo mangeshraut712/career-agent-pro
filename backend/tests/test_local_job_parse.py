@@ -75,15 +75,16 @@ def test_labelled_location_still_found_on_its_own_line():
 
 
 def test_company_at_sign_does_not_run_past_its_line():
-    """The '@' and 'at' company patterns used \\s, which matches newlines.
+    """The '@' and 'at' company patterns used \\s in the captured name too.
 
-    A lone '@' on its own line took the next line as the company, and a
-    company after '@' or 'at' swallowed the lines that followed it.
+    A company after '@' or 'at' swallowed the lines that followed it, so the
+    name now uses [ \\t]. The gap after the label may still cross a line
+    break: a label alone on its line takes the one line after it.
     """
+    # A label alone on its line: the value is the one line after it.
     job = _parse("Senior Backend Engineer\n@\nAcme Corp is a great place")
 
-    assert job.company != "Acme Corp is a great place"
-    assert "\n" not in job.company
+    assert job.company == "Acme Corp is a great place"
     assert _parse("Engineer @Acme Corp\nWe build things").company == "Acme Corp"
     assert _parse("Engineer at Acme Corp\nWe build things").company == "Acme Corp"
 
@@ -92,3 +93,14 @@ def test_company_after_at_sign_still_found_on_its_own_line():
     assert _parse("Senior Backend Engineer @ Acme Corp\n").company == "Acme Corp"
     assert _parse("Software Engineer at Initech Inc\n").company == "Initech Inc"
     assert _parse("Data Engineer @ Hooli & Co\n").company == "Hooli & Co"
+
+
+def test_location_label_on_its_own_line_still_matches_next_line():
+    assert _parse("Location:\nAustin, TX\n").location == "Austin, TX"
+
+
+def test_company_at_word_boundary():
+    """'at' inside a word ("Great", "combat") must not start a company."""
+    assert _parse("Great Acme is expanding").company == "Linkedin"
+    assert _parse("Join the combat Team").company == "Linkedin"
+    assert _parse("Senior Engineer at Globex\n").company == "Globex"
