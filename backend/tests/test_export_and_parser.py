@@ -153,3 +153,16 @@ def test_resume_parser_pdf_page_limit_and_partial_page_failure():
     with patch("services.resume_parser.PdfReader", return_value=too_many_pages):
         with pytest.raises(ResumeUploadError, match="page limit"):
             ResumeParser.extract_text_from_pdf(b"%PDF-too-long")
+
+
+@pytest.mark.parametrize(
+    ("encoding", "bom"),
+    [
+        ("utf-8", b"\xef\xbb\xbf"),
+        ("utf-16-le", b"\xff\xfe"),
+        ("utf-16-be", b"\xfe\xff"),
+    ],
+)
+def test_text_resume_decodes_unicode_byte_order_marks(encoding, bom):
+    resume = "José García\nDéveloppeur"
+    assert ResumeParser.extract_text(bom + resume.encode(encoding), "resume.txt") == resume
