@@ -128,3 +128,8 @@ def test_company_at_word_boundary():
 
 def test_labelled_location_keeps_office_suffix():
     assert _parse("Location: Landau office, DE\n").location == "Landau office, DE"
+
+
+def test_location_fallback_skips_bad_match_and_keeps_later_office():
+    text = "We build things in Healthcare, US. Our office is in Austin, TX.\n"
+    assert _parse(text).location == "Austin, TX"

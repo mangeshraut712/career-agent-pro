@@ -770,14 +770,15 @@ Return ONLY valid JSON with these fields:
             r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",
         ]
         for pattern in loc_patterns:
-            match = re.search(pattern, content[:3000])
-            if match:
+            for match in re.finditer(pattern, content[:3000]):
                 if pattern == loc_patterns[1]:
                     line_start = content.rfind("\n", 0, match.start()) + 1
                     prefix = content[line_start:match.start()]
                     if not re.search(r"\b(?:office|based|located|work|job|role|team|sits)\b", prefix, re.I):
                         continue
                 location = match.group(1).strip()[:100]
+                break
+            if location:
                 break
         
         salary_range = None
