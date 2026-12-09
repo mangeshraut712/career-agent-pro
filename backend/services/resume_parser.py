@@ -70,18 +70,18 @@ class ResumeParser:
         try:
             doc = docx.Document(io.BytesIO(file_bytes))
             
-            # Extract paragraphs
-            for para in doc.paragraphs:
-                if para.text.strip():
-                    text += para.text + "\n"
-            
-            # Extract tables
-            for table in doc.tables:
-                for row in table.rows:
-                    row_text = " | ".join([cell.text.strip() for cell in row.cells if cell.text.strip()])
-                    if row_text:
-                        text += row_text + "\n"
-            
+            for block in doc.iter_inner_content():
+                if isinstance(block, docx.text.paragraph.Paragraph):
+                    if block.text.strip():
+                        text += block.text + "\n"
+                else:
+                    for row in block.rows:
+                        row_text = " | ".join(
+                            cell.text.strip() for cell in row.cells if cell.text.strip()
+                        )
+                        if row_text:
+                            text += row_text + "\n"
+
             if not text.strip():
                 logger.warning("No text extracted from DOCX")
         except ResumeUploadError:
