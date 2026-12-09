@@ -657,10 +657,14 @@ Return ONLY valid JSON with these fields:
         # Extract company
         company = self._extract_company_from_url(url)
         company_patterns = [
-            r"Job Title:\s*([A-Za-z0-9\s&\.]+?)\s+(?:is\s+)?hiring",
-            r"([A-Z][A-Za-z0-9\s&\.]+?)\s+(?:is\s+)?hiring",
-            r"@\s*([A-Z][a-zA-Z0-9\s&]+)", 
-            r"at\s+([A-Z][a-zA-Z0-9\s&]+)"
+            # Same-line only ([ \t], not \s): a name must not swallow the title line above it
+            r"Job Title:[ \t]*([A-Za-z0-9 \t&\.]+?)[ \t]+(?:is[ \t]+)?hiring",
+            r"([A-Z][A-Za-z0-9 \t&\.]+?)[ \t]+(?:is[ \t]+)?hiring",
+            # The gap after '@'/'at' may cross a line break (value on the next line), but the
+            # captured name uses [ \t] so it stops at the end of its own line. \bat\b so
+            # words like "Great" or "combat" are not read as "at".
+            r"@\s*([A-Z][a-zA-Z0-9 \t&]+)",
+            r"\bat\b\s+([A-Z][a-zA-Z0-9 \t&]+)",
         ]
         for pattern in company_patterns:
             match = re.search(pattern, content[:2000])
@@ -775,14 +779,50 @@ Return ONLY valid JSON with these fields:
         # 12. Extract Location and Salary
         location = None
         loc_patterns = [
-            r"Location:\s*([A-Z][a-zA-Z\s,]+(?:United States|[A-Z]{2}))",
-            r"in\s+([A-Z][a-zA-Z\s]+,?\s*(?:United States|USA|[A-Z]{2}))",
+            # The gap after 'Location:' may cross a line break (value on the next line), but the
+            # value itself stays on one line. It must read like a place: capitalized words (or
+            # St./Ft./Mt., plus lowercase connectors such as "of" and "de" after the first word)
+            # joined by spaces or commas and ending in a state code or country, so a prose line
+            # under the label ("We build things in Healthcare, US.") is skipped
+            r"Location:\s*((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z.'-]*)(?:(?:,[ \t]*|[ \t]+)(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z.'-]*|(?:office|of|de|da|das|do|dos|del|di|du|la|le|las|los|the|upon|am|auf|van|von|y)\b))*?(?:,[ \t]*|[ \t]+)(?:United States|USA|[A-Z]{2})\b(?:,[ \t]*(?:United States|USA)\b)?)",
+            # "in <City>, <State|Country>": whole word, comma required, one line; a "." only
+            # as St./Ft./Mt. so a sentence end cannot be swallowed into the city.
+            # Require a nearby job-location cue before accepting prose as a place.
+            r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",
         ]
+        weak_location = None
         for pattern in loc_patterns:
-            match = re.search(pattern, content[:3000])
-            if match:
+            for match in re.finditer(pattern, content[:3000]):
+                if pattern == loc_patterns[1]:
+                    line_start = content.rfind("\n", 0, match.start()) + 1
+                    prefix = content[line_start:match.start()]
+                    # Only the current sentence counts: a cue word in an earlier sentence on
+                    # the same line ("Our team builds tools. We work in ...") says nothing here.
+                    # A capitalized word can continue a place name (St. Louis) or
+                    # start a new sentence after a street abbreviation (Main St. We ...).
+                    punctuation = re.finditer(
+                        r"\b(?:St|Ft|Mt)\.(?=[ \t]+(?!(?:We|Our|You|They|He|She|It|The|This|These|That|Those)\b)[A-Z][a-z])"
+                        r"|\b(?:Inc|Ltd|Corp|Co|(?:[A-Z]\.)+[A-Z])\.(?=[ \t]+(?:[a-z]|$))"
+                        r"|([.!?])(?=\s)",
+                        prefix,
+                    )
+                    ends = [m.end() for m in punctuation if m.group(1)]
+                    clause = prefix[ends[-1]:] if ends else prefix
+                    if not re.search(r"\b(?:office|based|located|sits)\b", clause, re.I):
+                        # Weak cue: "team in Austin, TX" is a place, "work in Healthcare, US"
+                        # is not. Keep it only as a fallback for when no strong cue follows.
+                        if (
+                            weak_location is None
+                            and re.search(r"\b(?:work|job|role|team)\b", clause, re.I)
+                        ):
+                            weak_location = match.group(1).strip()[:100]
+                        continue
                 location = match.group(1).strip()[:100]
                 break
+            if location:
+                break
+        if not location:
+            location = weak_location
         
         salary_range = None
         salary_match = re.search(r'\$[\d,]+\s*[-–]\s*\$[\d,]+(?:\s*(?:per\s+)?(?:year|yr|annually))?', content, re.I)
