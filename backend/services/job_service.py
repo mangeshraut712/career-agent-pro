@@ -769,17 +769,32 @@ Return ONLY valid JSON with these fields:
             # Require a nearby job-location cue before accepting prose as a place.
             r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",
         ]
+        weak_location = None
         for pattern in loc_patterns:
             for match in re.finditer(pattern, content[:3000]):
                 if pattern == loc_patterns[1]:
                     line_start = content.rfind("\n", 0, match.start()) + 1
                     prefix = content[line_start:match.start()]
-                    if not re.search(r"\b(?:office|based|located|work|job|role|team|sits)\b", prefix, re.I):
+                    # Only the current sentence counts: a cue word in an earlier sentence on
+                    # the same line ("Our team builds tools. We work in ...") says nothing here.
+                    # A sentence end is .!? followed by whitespace; "St. Louis" has none.
+                    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", prefix)]
+                    clause = prefix[ends[-1]:] if ends else prefix
+                    if not re.search(r"\b(?:office|based|located|sits)\b", clause, re.I):
+                        # Weak cue: "team in Austin, TX" is a place, "work in Healthcare, US"
+                        # is not. Keep it only as a fallback for when no strong cue follows.
+                        if (
+                            weak_location is None
+                            and re.search(r"\b(?:work|job|role|team)\b", clause, re.I)
+                        ):
+                            weak_location = match.group(1).strip()[:100]
                         continue
                 location = match.group(1).strip()[:100]
                 break
             if location:
                 break
+        if not location:
+            location = weak_location
         
         salary_range = None
         salary_match = re.search(r'\$[\d,]+\s*[-–]\s*\$[\d,]+(?:\s*(?:per\s+)?(?:year|yr|annually))?', content, re.I)

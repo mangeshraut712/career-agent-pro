@@ -133,3 +133,18 @@ def test_labelled_location_keeps_office_suffix():
 def test_location_fallback_skips_bad_match_and_keeps_later_office():
     text = "We build things in Healthcare, US. Our office is in Austin, TX.\n"
     assert _parse(text).location == "Austin, TX"
+
+
+def test_location_fallback_prefers_later_office_over_earlier_weak_cue():
+    """A cue like "team" or "work" earlier in the line made an industry phrase win,
+    and the real office later on the line was never checked."""
+    text = "Our team works in Healthcare, US. The office is in Austin, TX.\n"
+    assert _parse(text).location == "Austin, TX"
+
+    text = "This job is in Fintech, US. We are based in Denver, CO.\n"
+    assert _parse(text).location == "Denver, CO"
+
+
+def test_location_fallback_ignores_cues_from_an_earlier_sentence():
+    text = "Our office is closed on Fridays. We are hiring in Healthcare, US.\n"
+    assert _parse(text).location is None
