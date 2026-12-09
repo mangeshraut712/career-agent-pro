@@ -1,5 +1,6 @@
 """Resume parser for extracting text from various file formats."""
 import io
+from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 import logging
 
 try:
@@ -104,9 +105,11 @@ class ResumeParser:
                 text = cls.extract_text_from_pdf(file_bytes)
             elif extension == ".docx":
                 text = cls.extract_text_from_docx(file_bytes)
+            elif file_bytes.startswith((BOM_UTF16_LE, BOM_UTF16_BE)):
+                text = file_bytes.decode("utf-16")
             else:
                 try:
-                    text = file_bytes.decode("utf-8")
+                    text = file_bytes.decode("utf-8-sig")
                 except UnicodeDecodeError:
                     text = file_bytes.decode("latin-1", errors="ignore")
         except ResumeUploadError:
