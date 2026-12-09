@@ -6,6 +6,8 @@ import { Sun, Moon, Monitor } from "lucide-react";
 
 type Theme = "light" | "dark" | "system";
 
+const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
+
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("system");
   const [mounted, setMounted] = useState(false);
@@ -14,9 +16,7 @@ export function ThemeToggle() {
     const root = document.documentElement;
 
     if (newTheme === "system") {
-      const prefersDark = window.matchMedia(
-        "(prefers-color-scheme: dark)",
-      ).matches;
+      const prefersDark = window.matchMedia(DARK_SCHEME_QUERY).matches;
       root.classList.toggle("dark", prefersDark);
     } else {
       root.classList.toggle("dark", newTheme === "dark");
@@ -36,6 +36,19 @@ export function ThemeToggle() {
       }
     });
   }, [applyTheme]);
+
+  useEffect(() => {
+    if (!mounted || theme !== "system") return;
+
+    const preference = window.matchMedia(DARK_SCHEME_QUERY);
+    const syncSystemTheme = () => {
+      document.documentElement.classList.toggle("dark", preference.matches);
+    };
+
+    preference.addEventListener("change", syncSystemTheme);
+    syncSystemTheme();
+    return () => preference.removeEventListener("change", syncSystemTheme);
+  }, [mounted, theme]);
 
   const cycleTheme = () => {
     const themes: Theme[] = ["light", "dark", "system"];
