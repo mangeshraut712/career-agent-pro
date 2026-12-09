@@ -99,6 +99,22 @@ def test_location_label_on_its_own_line_still_matches_next_line():
     assert _parse("Location:\nAustin, TX\n").location == "Austin, TX"
 
 
+def test_location_label_does_not_take_a_prose_line_below_it():
+    """A 'Location:' label with no value, followed by prose that ends in a state
+    code, used to capture the whole prose line as the location."""
+    job = _parse("Location:\nWe are a team in Austin, TX.\n")
+    assert job.location == "Austin, TX"
+
+    job = _parse("Location:\nWe build things in Healthcare, US.\n")
+    # The "in <City>, <State>" fallback still reads "Healthcare, US" here; the
+    # labelled pattern itself no longer returns the whole prose line.
+    assert job.location in (None, "Healthcare, US")
+
+
+def test_labelled_location_keeps_abbreviated_city_names():
+    assert _parse("Location: St. Louis, MO\n").location == "St. Louis, MO"
+
+
 def test_company_at_word_boundary():
     """'at' inside a word ("Great", "combat") must not start a company."""
     assert _parse("Great Acme is expanding").company == "Linkedin"

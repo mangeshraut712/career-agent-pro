@@ -759,8 +759,10 @@ Return ONLY valid JSON with these fields:
         location = None
         loc_patterns = [
             # The gap after 'Location:' may cross a line break (value on the next line), but the
-            # captured value uses [ \t] so it stops at the end of its own line
-            r"Location:\s*([A-Z][a-zA-Z \t,]+(?:United States|[A-Z]{2}))",
+            # value itself stays on one line. It must read like a place: capitalized words (or
+            # St./Ft./Mt.) joined by spaces or commas and ending in a state code or country, so
+            # a prose line under the label ("We build things in Healthcare, US.") is skipped
+            r"Location:\s*((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z.'-]*)(?:(?:,[ \t]*|[ \t]+)(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z.'-]*))*?(?:,[ \t]*|[ \t]+)(?:United States|USA|[A-Z]{2})\b(?:,[ \t]*(?:United States|USA)\b)?)",
             # "in <City>, <State|Country>": whole word, comma required, one line; a "." only
             # as St./Ft./Mt. so a sentence end cannot be swallowed into the city
             r"\bin[ \t]+((?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+)(?:[ \t]+(?:(?:St|Ft|Mt)\.|[A-Z][a-zA-Z]+))*,[ \t]*(?:United States|USA|[A-Z]{2})\b)",
