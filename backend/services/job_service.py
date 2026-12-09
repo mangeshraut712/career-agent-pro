@@ -785,7 +785,14 @@ Return ONLY valid JSON with these fields:
                 break
         
         salary_range = None
-        salary_match = re.search(r'\$[\d,]+\s*[-–]\s*\$[\d,]+(?:\s*(?:per\s+)?(?:year|yr|annually))?', content, re.I)
+        salary_amount = r"\$\d+(?:,\d{3})*(?:\.\d+)?k?"
+        salary_match = re.search(
+            rf"{salary_amount}\s*[-–]\s*{salary_amount}"
+            r"(?:[ \t]*USD)?(?:[ \t]*(?:per[ \t]+)?(?:year|yr|annually))?"
+            r"(?!\w|[,.]\d)",
+            content,
+            re.I,
+        )
         if salary_match:
             salary_range = salary_match.group()
         
