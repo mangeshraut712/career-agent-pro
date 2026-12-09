@@ -636,6 +636,24 @@ open http://localhost:3000
 
 ## 🚢 Deployment
 
+### Preview the GitHub Pages build locally
+
+The export is static, so use a static file server rather than `next start`.
+On macOS or Linux with Python 3 and the frontend dependencies installed, run
+from the repository root:
+
+```bash
+cd frontend
+npm run build
+preview_root="$(mktemp -d)"
+ln -s "$PWD/out" "$preview_root/career-agent-pro"
+python3 -m http.server --bind 127.0.0.1 --directory "$preview_root" 8000
+```
+
+Open <http://127.0.0.1:8000/career-agent-pro/>. The preview serves the frontend
+only; it does not start FastAPI. After stopping the server with Ctrl+C, clean up
+with `rm "$preview_root/career-agent-pro" && rmdir "$preview_root"`.
+
 ### Deploy to GitHub Pages (Recommended)
 
 The frontend is a static Next.js export. GitHub Actions builds `frontend/out` and deploys with `actions/deploy-pages`.
