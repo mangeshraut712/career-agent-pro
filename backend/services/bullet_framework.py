@@ -13,6 +13,8 @@ from typing import Dict, Any, List, Optional
 from dataclasses import dataclass
 from enum import Enum
 
+from services.jd_assessor import term_in_text
+
 logger = logging.getLogger(__name__)
 
 
@@ -356,17 +358,17 @@ class BulletFramework:
         
         for stage, keywords in cls.SPINNING_KEYWORDS.items():
             for keyword in keywords:
-                if keyword.lower() in jd_lower:
+                if term_in_text(jd_lower, keyword):
                     scores[stage] += 1
         
         # Additional heuristics
-        if any(term in jd_lower for term in ["seed", "pre-seed", "angel", "small team"]):
+        if any(term_in_text(jd_lower, term) for term in ["seed", "pre-seed", "angel", "small team"]):
             scores[CompanyStage.EARLY_STAGE] += 3
         
-        if any(term in jd_lower for term in ["series a", "series b", "series c", "hypergrowth"]):
+        if any(term_in_text(jd_lower, term) for term in ["series a", "series b", "series c", "hypergrowth"]):
             scores[CompanyStage.GROWTH_STAGE] += 3
         
-        if any(term in jd_lower for term in ["fortune", "global", "multinational", "corporate"]):
+        if any(term_in_text(jd_lower, term) for term in ["fortune", "global", "multinational", "corporate"]):
             scores[CompanyStage.ENTERPRISE] += 3
         
         # Return stage with highest score
