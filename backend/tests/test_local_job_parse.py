@@ -148,3 +148,10 @@ def test_location_fallback_prefers_later_office_over_earlier_weak_cue():
 def test_location_fallback_ignores_cues_from_an_earlier_sentence():
     text = "Our office is closed on Fridays. We are hiring in Healthcare, US.\n"
     assert _parse(text).location is None
+
+
+def test_location_fallback_keeps_cues_before_abbreviations():
+    assert _parse("Our office near St. Louis is in Clayton, MO.").location == "Clayton, MO"
+    assert _parse("Our office at Example Inc. is in Austin, TX.").location == "Austin, TX"
+    assert _parse("Our office in the U.S. is in Austin, TX.").location == "Austin, TX"
+    assert _parse("Our office serves the U.S. We hire in Healthcare, US.").location is None

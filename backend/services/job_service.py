@@ -777,8 +777,14 @@ Return ONLY valid JSON with these fields:
                     prefix = content[line_start:match.start()]
                     # Only the current sentence counts: a cue word in an earlier sentence on
                     # the same line ("Our team builds tools. We work in ...") says nothing here.
-                    # A sentence end is .!? followed by whitespace; "St. Louis" has none.
-                    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", prefix)]
+                    # Skip place abbreviations and periods inside a continuing clause.
+                    punctuation = re.finditer(
+                        r"\b(?:St|Ft|Mt)\.(?=[ \t]+[A-Z][a-z])"
+                        r"|\b(?:Inc|Ltd|Corp|Co|(?:[A-Z]\.)+[A-Z])\.(?=[ \t]+(?:[a-z]|$))"
+                        r"|([.!?])(?=\s)",
+                        prefix,
+                    )
+                    ends = [m.end() for m in punctuation if m.group(1)]
                     clause = prefix[ends[-1]:] if ends else prefix
                     if not re.search(r"\b(?:office|based|located|sits)\b", clause, re.I):
                         # Weak cue: "team in Austin, TX" is a place, "work in Healthcare, US"
