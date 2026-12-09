@@ -777,9 +777,10 @@ Return ONLY valid JSON with these fields:
                     prefix = content[line_start:match.start()]
                     # Only the current sentence counts: a cue word in an earlier sentence on
                     # the same line ("Our team builds tools. We work in ...") says nothing here.
-                    # Skip place abbreviations and periods inside a continuing clause.
+                    # A capitalized word can continue a place name (St. Louis) or
+                    # start a new sentence after a street abbreviation (Main St. We ...).
                     punctuation = re.finditer(
-                        r"\b(?:St|Ft|Mt)\.(?=[ \t]+[A-Z][a-z])"
+                        r"\b(?:St|Ft|Mt)\.(?=[ \t]+(?!(?:We|Our|You|They|He|She|It|The|This|These|That|Those)\b)[A-Z][a-z])"
                         r"|\b(?:Inc|Ltd|Corp|Co|(?:[A-Z]\.)+[A-Z])\.(?=[ \t]+(?:[a-z]|$))"
                         r"|([.!?])(?=\s)",
                         prefix,

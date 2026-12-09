@@ -155,3 +155,8 @@ def test_location_fallback_keeps_cues_before_abbreviations():
     assert _parse("Our office at Example Inc. is in Austin, TX.").location == "Austin, TX"
     assert _parse("Our office in the U.S. is in Austin, TX.").location == "Austin, TX"
     assert _parse("Our office serves the U.S. We hire in Healthcare, US.").location is None
+
+
+def test_location_fallback_treats_street_abbreviation_at_sentence_end_as_boundary():
+    text = "Our office is on Main St. We have clients in Healthcare, US."
+    assert _parse(text).location is None
