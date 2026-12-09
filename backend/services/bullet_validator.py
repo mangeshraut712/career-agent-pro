@@ -121,6 +121,7 @@ class BulletValidator:
             all_six_points and
             char_count_valid and
             has_metrics and
+            result_has_metrics and
             quality_score >= 70
         )
         
