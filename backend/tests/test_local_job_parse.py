@@ -115,6 +115,11 @@ def test_labelled_location_keeps_abbreviated_city_names():
     assert _parse("Location: St. Louis, MO\n").location == "St. Louis, MO"
 
 
+def test_labelled_location_keeps_lowercase_connecting_words():
+    assert _parse("Location: King of Prussia, PA\n").location == "King of Prussia, PA"
+    assert _parse("Location: Rio de Janeiro, BR\n").location == "Rio de Janeiro, BR"
+
+
 def test_company_at_word_boundary():
     """'at' inside a word ("Great", "combat") must not start a company."""
     assert _parse("Great Acme is expanding").company == "Linkedin"
