@@ -51,12 +51,23 @@ def test_get_organized_path_falls_back_when_slug_is_empty(tmp_path):
     assert os.path.isdir(out)
 
 
-def test_to_latex_renders_resume_export_data_models_and_escapes():
+@pytest.mark.parametrize(
+    ("linkedin", "expected_social"),
+    [
+        ("https://linkedin.com/in/ada", r"\social[linkedin][linkedin.com/in/ada]{ada}"),
+        (
+            "https://www.linkedin.com/in/ada-lovelace/",
+            r"\social[linkedin][www.linkedin.com/in/ada-lovelace/]{ada-lovelace}",
+        ),
+        ("ada", r"\social[linkedin]{ada}"),
+    ],
+)
+def test_to_latex_renders_resume_export_data_models_and_escapes(linkedin, expected_social):
     export_payload = ResumeExportData(
         name="Ada Lovelace",
         email="ada_lovelace@example.com",
         phone="+1 555-0100",
-        linkedin="https://linkedin.com/in/ada",
+        linkedin=linkedin,
         summary="Cut latency by 45% & saved $20k.",
         experience=[
             ExportExperience(
@@ -80,7 +91,7 @@ def test_to_latex_renders_resume_export_data_models_and_escapes():
     assert r"\name{Ada}{Lovelace}" in latex
     assert r"\address{ada\_lovelace@example.com}" in latex
     assert r"\phone[mobile]{+1 555-0100}" in latex
-    assert r"\social[linkedin]{https://linkedin.com/in/ada}" in latex
+    assert expected_social in latex
     assert r"Cut latency by 45\% \& saved \$20k." in latex
     assert r"\cventry{2022--2026}{Staff Engineer}{Babbage \& Co}{}{}{Scaled \#1 engine\_v2 by 3x.}" in latex
     assert r"\cventry{2021}{B.S. Mathematics \& Computing}{University of London}{}{}{}" in latex
