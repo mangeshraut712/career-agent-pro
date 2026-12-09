@@ -106,9 +106,8 @@ def test_location_label_does_not_take_a_prose_line_below_it():
     assert job.location == "Austin, TX"
 
     job = _parse("Location:\nWe build things in Healthcare, US.\n")
-    # The "in <City>, <State>" fallback still reads "Healthcare, US" here; the
-    # labelled pattern itself no longer returns the whole prose line.
-    assert job.location in (None, "Healthcare, US")
+    # The prose fallback must not treat an industry name as a city.
+    assert job.location is None
 
 
 def test_labelled_location_keeps_abbreviated_city_names():
@@ -125,3 +124,7 @@ def test_company_at_word_boundary():
     assert _parse("Great Acme is expanding").company == "Linkedin"
     assert _parse("Join the combat Team").company == "Linkedin"
     assert _parse("Senior Engineer at Globex\n").company == "Globex"
+
+
+def test_labelled_location_keeps_office_suffix():
+    assert _parse("Location: Landau office, DE\n").location == "Landau office, DE"
