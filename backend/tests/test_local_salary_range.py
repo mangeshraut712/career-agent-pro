@@ -7,6 +7,7 @@ from services.job_service import JobService
     "salary",
     [
         "$120k–$150k per year",
+        "$120k–$150k\u00a0USD\u202fper\u00a0year",
         "$120.5K - $150K annually",
         "$24.50–$31.75",
         "$120,000 - $150,000 per year",
