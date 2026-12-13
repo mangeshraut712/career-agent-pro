@@ -58,7 +58,10 @@ class CoverLetterService:
                 payload = json.loads(content)
             except json.JSONDecodeError:
                 payload = None
-            if not content or (isinstance(payload, dict) and "error" in payload):
+            if isinstance(payload, dict) and "error" in payload:
+                reason = "not configured" if payload["error"] == "API not configured" else "request failed"
+                raise RuntimeError(f"Cover letter generation is unavailable ({reason})")
+            if not content:
                 raise RuntimeError("Cover letter generation is unavailable")
 
             return {

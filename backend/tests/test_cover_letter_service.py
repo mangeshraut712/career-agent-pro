@@ -119,3 +119,17 @@ async def test_generation_rejects_unusable_responses(response):
         service.return_value.get_completion = AsyncMock(return_value=response)
         with pytest.raises(RuntimeError, match="unavailable"):
             await CoverLetterService.generate({}, {})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("response, reason", [
+    ('{"error":"API not configured"}', "not configured"),
+    ('{"error":"API request failed"}', "request failed"),
+    ('{"error":"provider detail"}', "request failed"),
+])
+async def test_generation_reports_only_known_failure_categories(response, reason):
+    with patch("services.cover_letter_service.AIService") as service:
+        service.return_value.get_completion = AsyncMock(return_value=response)
+        with pytest.raises(RuntimeError, match=reason) as exc:
+            await CoverLetterService.generate({}, {})
+        assert "provider detail" not in str(exc.value)
