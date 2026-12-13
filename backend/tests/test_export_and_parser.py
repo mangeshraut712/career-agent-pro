@@ -173,3 +173,15 @@ def test_docx_resume_text_preserves_interleaved_paragraph_and_table_order():
     assert ResumeParser.extract_text(output.getvalue(), "resume.docx") == (
         "Experience\nEngineer | Acme\nEducation\nExample University"
     )
+
+
+def test_unknown_docx_block_preserves_surrounding_text(caplog):
+    from docx import Document
+
+    doc = Document()
+    blocks = [doc.add_paragraph("Before"), object(), doc.add_paragraph("After")]
+    with patch("services.resume_parser.docx.Document") as constructor:
+        constructor.return_value.iter_inner_content.return_value = blocks
+        with caplog.at_level("DEBUG", logger="services.resume_parser"):
+            assert ResumeParser.extract_text_from_docx(b"") == "Before\nAfter"
+    assert "Skipping unknown DOCX block type: object" in caplog.text

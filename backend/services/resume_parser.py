@@ -74,13 +74,15 @@ class ResumeParser:
                 if isinstance(block, docx.text.paragraph.Paragraph):
                     if block.text.strip():
                         text += block.text + "\n"
-                else:
+                elif isinstance(block, docx.table.Table):
                     for row in block.rows:
                         row_text = " | ".join(
                             cell.text.strip() for cell in row.cells if cell.text.strip()
                         )
                         if row_text:
                             text += row_text + "\n"
+                else:
+                    logger.debug("Skipping unknown DOCX block type: %s", type(block).__name__)
 
             if not text.strip():
                 logger.warning("No text extracted from DOCX")
