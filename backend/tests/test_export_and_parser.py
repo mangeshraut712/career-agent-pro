@@ -161,6 +161,8 @@ def test_resume_parser_pdf_page_limit_and_partial_page_failure():
         ("utf-8", b"\xef\xbb\xbf"),
         ("utf-16-le", b"\xff\xfe"),
         ("utf-16-be", b"\xfe\xff"),
+        ("utf-32-le", b"\xff\xfe\x00\x00"),
+        ("utf-32-be", b"\x00\x00\xfe\xff"),
     ],
 )
 def test_text_resume_decodes_unicode_byte_order_marks(encoding, bom):
