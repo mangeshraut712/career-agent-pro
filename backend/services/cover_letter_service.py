@@ -3,6 +3,7 @@ Cover Letter Service - 4-Paragraph Framework (Hook, Value, Alignment, CTA).
 Based on Aakash Gupta's methodology used in Apply-Pilot.
 """
 
+import json
 import logging
 from typing import Dict, Any, List, Optional
 from services.ai_service import AIService
@@ -52,12 +53,14 @@ class CoverLetterService:
                 prompt,
                 system_prompt="You are an expert career agent. Output only the cover letter text.",
             )
-            if not isinstance(content, str) or content.strip().startswith('{"error"'):
+            content = cls._clean_content(content) if isinstance(content, str) else ""
+            try:
+                payload = json.loads(content)
+            except json.JSONDecodeError:
+                payload = None
+            if not content or (isinstance(payload, dict) and "error" in payload):
                 raise RuntimeError("Cover letter generation is unavailable")
 
-            # Clean up the output (remove AI artifacts)
-            content = cls._clean_content(content)
-            
             return {
                 "content": content,
                 "template": template_type if template_type in cls.TEMPLATES else "minimalist",

@@ -110,3 +110,12 @@ async def test_generate_fallback_template_on_invalid():
 
         res = await CoverLetterService.generate({}, {}, template_type="nonexistent_type")
         assert res["template"] == "minimalist"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("response", ['{ "error": "unavailable" }', '{"code": 500, "error": "failed"}', "   "])
+async def test_generation_rejects_unusable_responses(response):
+    with patch("services.cover_letter_service.AIService") as service:
+        service.return_value.get_completion = AsyncMock(return_value=response)
+        with pytest.raises(RuntimeError, match="unavailable"):
+            await CoverLetterService.generate({}, {})
