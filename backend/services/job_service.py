@@ -107,9 +107,10 @@ def clean_linkedin_title(title: str) -> str:
 # A negation immediately before the arrangement word. "not remote", "non-remote",
 # and "isn't a remote" must not count as asking for remote work.
 # The leading \b keeps the tail of a place name such as "Fresno" or "San Bruno"
-# from being read as a negation, so "cannot" and "can't" are listed on their own.
+# from being read as a negation. Accept curly apostrophes and both ordinary
+# and nonbreaking hyphens in text copied from formatted listings.
 _NEGATED_ARRANGEMENT = re.compile(
-    r"\b(?:(?:can)?not|no|non|can't|cant|isn't|isnt|aren't|arent)\s*-?\s*(?:a\s+|an\s+)?$",
+    r"\b(?:(?:can)?not|no|non|(?:can|isn|aren)['\u2019]?t)\s*[-\u2010\u2011]?\s*(?:a\s+|an\s+)?$",
     re.IGNORECASE,
 )
 

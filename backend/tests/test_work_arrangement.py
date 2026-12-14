@@ -55,3 +55,19 @@ def test_real_negations_are_still_negations():
     ):
         job = _parse("Job Title: Accountant\n\n" + text + "\n")
         assert job.work_arrangement != "Remote", text
+
+
+def test_typographic_negations_do_not_override_on_site():
+    for text in (
+        "This isn’t a remote job.",
+        "You can’t work from home.",
+        "These positions aren’t hybrid.",
+        "This is a non‑remote position.",
+    ):
+        job = _parse("Job Title: Accountant\n\n" + text + " On-site in Austin, TX.\n")
+        assert job.work_arrangement == "On-site", text
+
+
+def test_typographic_negation_only_applies_to_its_own_mention():
+    job = _parse("Job Title: Analyst\n\nThis isn’t hybrid. Fully remote.\n")
+    assert job.work_arrangement == "Remote"
