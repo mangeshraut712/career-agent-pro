@@ -66,13 +66,45 @@ class TestStreamingSSEFormat:
     """Test SSE response format with mocked AI client."""
 
     def test_analyze_returns_event_stream(self):
-        """When AI is configured, endpoint should return text/event-stream."""
-        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}):
-            # The endpoint should at least attempt to stream
-            # Full streaming test requires an async test client
-            response = client.get(
-                "/api/stream/analyze?job_description=We+need+a+senior+Python+developer+with+5+years+experience"
-            )
-            # Should return 200 with streaming content type
-            # or 503 if API key check fails (both are acceptable)
-            assert response.status_code in (200, 503)
+        async def chunks():
+            for text in ("first", " second"):
+                yield MagicMock(choices=[MagicMock(delta=MagicMock(content=text))])
+
+        fake_client = MagicMock()
+        fake_client.chat.completions.create = AsyncMock(return_value=chunks())
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), patch(
+            "routers.streaming.AsyncOpenAI", return_value=fake_client
+        ):
+            response = client.get("/api/stream/analyze", params={"job_description": "A senior Python developer role"})
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        assert response.text.index("event: started") < response.text.index('"content": "first"')
+        assert response.text.index('"content": " second"') < response.text.index("event: done")
+        assert "event: error" not in response.text
+
+    def test_provider_failure_stays_an_sse_error_after_streaming_starts(self):
+        fake_client = MagicMock()
+        fake_client.chat.completions.create = AsyncMock(side_effect=RuntimeError("synthetic outage"))
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), patch(
+            "routers.streaming.AsyncOpenAI", return_value=fake_client
+        ):
+            response = client.get("/api/stream/chat", params={"message": "hello"})
+        assert response.status_code == 200
+        assert "event: started" in response.text
+        assert "event: error" in response.text
+        assert "event: done" not in response.text
+        assert "synthetic outage" not in response.text
+
+
+@pytest.mark.parametrize("path, params", [
+    ("/api/stream/analyze", {"job_description": "A senior Python developer role"}),
+    ("/api/stream/cover-letter", {"job_description": "A senior Python developer role"}),
+    ("/api/stream/chat", {"message": "hello"}),
+    ("/api/stream/tailor-resume", {"job_description": "A senior Python developer role"}),
+])
+def test_missing_configuration_returns_json_503_before_sse_headers(monkeypatch, path, params):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    response = client.get(path, params=params)
+    assert response.status_code == 503
+    assert response.headers["content-type"].startswith("application/json")
+    assert response.json() == {"error": "AI service not configured"}
