@@ -165,3 +165,35 @@ def test_resume_parser_pdf_page_limit_and_partial_page_failure():
     with patch("services.resume_parser.PdfReader", return_value=too_many_pages):
         with pytest.raises(ResumeUploadError, match="page limit"):
             ResumeParser.extract_text_from_pdf(b"%PDF-too-long")
+
+
+def test_docx_resume_text_preserves_interleaved_paragraph_and_table_order():
+    import io
+
+    from docx import Document
+
+    doc = Document()
+    doc.add_paragraph("Experience")
+    experience = doc.add_table(rows=1, cols=2)
+    experience.cell(0, 0).text = "Engineer"
+    experience.cell(0, 1).text = "Acme"
+    doc.add_paragraph("Education")
+    doc.add_table(rows=1, cols=1).cell(0, 0).text = "Example University"
+    output = io.BytesIO()
+    doc.save(output)
+
+    assert ResumeParser.extract_text(output.getvalue(), "resume.docx") == (
+        "Experience\nEngineer | Acme\nEducation\nExample University"
+    )
+
+
+def test_unknown_docx_block_preserves_surrounding_text(caplog):
+    from docx import Document
+
+    doc = Document()
+    blocks = [doc.add_paragraph("Before"), object(), doc.add_paragraph("After")]
+    with patch("services.resume_parser.docx.Document") as constructor:
+        constructor.return_value.iter_inner_content.return_value = blocks
+        with caplog.at_level("DEBUG", logger="services.resume_parser"):
+            assert ResumeParser.extract_text_from_docx(b"") == "Before\nAfter"
+    assert "Skipping unknown DOCX block type: object" in caplog.text
