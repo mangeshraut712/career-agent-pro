@@ -217,7 +217,12 @@ export default function BulletLibraryPage() {
 
   const copySelected = async () => {
     const text = selectionResult.map((bullet) => `• ${bullet.text}`).join("\n");
-    await navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      toast("Could not access the clipboard. Copy the selected bullets manually.", "error");
+      return;
+    }
     toast("Selected bullets copied", "success");
   };
 
