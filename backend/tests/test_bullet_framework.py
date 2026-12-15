@@ -76,3 +76,23 @@ def test_validate_bullet_batch_handles_an_empty_batch():
     assert stats["total_bullets"] == 0
     assert stats["average_score"] == 0
     assert set(stats["framework_compliance"].values()) == {0}
+
+
+def test_method_needs_a_whole_method_word():
+    for bullet in (
+        "Increased batch throughput",
+        "Cut onboarding time within one quarter",
+        "Improved aviation scheduling",
+        "Worked without supervision",
+    ):
+        assert BulletFramework.analyze_bullet(bullet).has_method is False, bullet
+
+
+def test_method_still_detected_for_whole_words():
+    for bullet in (
+        "Cut onboarding time using automated checklists",
+        "Reduced churn through targeted outreach",
+        "Grew revenue by implementing tiered pricing",
+        "Improved quality with peer review",
+    ):
+        assert BulletFramework.analyze_bullet(bullet).has_method is True, bullet
