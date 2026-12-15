@@ -32,9 +32,21 @@ export interface TrackedJobView {
 }
 
 export function withStableIds(jobs: StoredAnalyzedJob[]): StoredAnalyzedJob[] {
-  return jobs.map((job, index) =>
-    job.id ? job : { ...job, id: `job-${index}` },
-  );
+  // Reserve all saved IDs before assigning any missing or duplicate ones.
+  const reserved = new Set(jobs.flatMap((job) => (job.id ? [job.id] : [])));
+  const seen = new Set<string>();
+  let nextFallback = 0;
+  return jobs.map((job, index) => {
+    if (job.id && !seen.has(job.id)) {
+      seen.add(job.id);
+      return job;
+    }
+    nextFallback = Math.max(nextFallback, index);
+    while (reserved.has(`job-${nextFallback}`)) nextFallback++;
+    const id = `job-${nextFallback++}`;
+    reserved.add(id);
+    return { ...job, id };
+  });
 }
 
 export function isJobStatus(value: unknown): value is JobStatus {
