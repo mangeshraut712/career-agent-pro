@@ -1,6 +1,7 @@
 """Export service for generating resumes in various formats."""
 import logging
 import os
+import re
 from datetime import datetime
 from typing import Any, Optional, Union
 
@@ -18,8 +19,6 @@ from schemas import ResumeData, ResumeExportData
 try:
     from slugify import slugify
 except ImportError:
-    import re
-
     def slugify(text: str) -> str:
         text = re.sub(r"[^\w\s-]", "", str(text or "")).strip().lower()
         return re.sub(r"[-\s]+", "-", text)
@@ -285,7 +284,17 @@ class ExportService:
                 latex += "\\phone[mobile]{" + escape_latex(resume.phone) + "}\n"
             
             if resume.linkedin:
-                latex += "\\social[linkedin]{" + escape_latex(resume.linkedin) + "}\n"
+                profile = re.fullmatch(
+                    r"https://((?:www\.)?linkedin\.com/in/([a-z0-9-]+)/?)",
+                    resume.linkedin.strip(),
+                    re.IGNORECASE,
+                )
+                if profile:
+                    # ModernCV adds https:// to an explicit address.
+                    address, handle = map(escape_latex, profile.groups())
+                    latex += f"\\social[linkedin][{address}]{{{handle}}}\n"
+                else:
+                    latex += "\\social[linkedin]{" + escape_latex(resume.linkedin) + "}\n"
             
             latex += r"""
 \begin{document}
