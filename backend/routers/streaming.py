@@ -9,7 +9,8 @@ Usage:
   GET /api/stream/cover-letter?job_description=...&resume_data=...
   GET /api/stream/chat?message=...&context=...
 
-All endpoints return text/event-stream with:
+A missing AI configuration returns JSON HTTP 503 before a stream starts.
+Configured endpoints return text/event-stream with:
   - data: partial response chunks
   - event: status updates (started, thinking, done)
 """
@@ -32,14 +33,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/stream", tags=["streaming"])
 
 
-def _get_client() -> AsyncOpenAI:
-    """Get OpenRouter client."""
+def _get_api_key() -> str:
+    """Validate availability before an SSE response commits its headers."""
     api_key = os.getenv("OPENROUTER_API_KEY", "")
     if not api_key:
         raise HTTPException(status_code=503, detail="AI service not configured")
+    return api_key
+
+
+def _get_client() -> AsyncOpenAI:
+    """Get OpenRouter client when the stream is consumed."""
     return AsyncOpenAI(
         base_url="https://openrouter.ai/api/v1",
-        api_key=api_key,
+        api_key=_get_api_key(),
         timeout=60.0,
     )
 
@@ -120,6 +126,7 @@ Be specific, honest, and actionable. Structure your response with:
 
     user_prompt = f"## Job Description\n{job_description}\n\n## Resume\n{resume_data}"
 
+    _get_api_key()
     return EventSourceResponse(
         _stream_llm(system_prompt, user_prompt),
         media_type="text/event-stream",
@@ -154,6 +161,7 @@ Requirements:
 
     user_prompt = f"## Job\n{job_description}\n\n## Resume\n{resume_data}"
 
+    _get_api_key()
     return EventSourceResponse(
         _stream_llm(system_prompt, user_prompt),
         media_type="text/event-stream",
@@ -180,6 +188,7 @@ Use frameworks and specific examples."""
 
     user_prompt = f"{context}\n\nUser question: {message}" if context else message
 
+    _get_api_key()
     return EventSourceResponse(
         _stream_llm(system_prompt, user_prompt),
         media_type="text/event-stream",
@@ -210,6 +219,7 @@ Format each suggestion as:
 
     user_prompt = f"## Target Job\n{job_description}\n\n## Current Resume\n{resume_data}"
 
+    _get_api_key()
     return EventSourceResponse(
         _stream_llm(system_prompt, user_prompt),
         media_type="text/event-stream",

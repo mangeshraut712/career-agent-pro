@@ -7,8 +7,9 @@ Each bullet must include: Action + Context + Method + Result + Impact + Business
 Character limit: 240-260 characters per bullet for optimal ATS compatibility.
 """
 
-import re
 import logging
+import random
+import re
 from typing import Dict, Any, List, Optional
 from dataclasses import dataclass
 from enum import Enum
@@ -266,7 +267,8 @@ class BulletFramework:
     def _check_method(cls, bullet: str) -> bool:
         """Check if bullet describes the method used."""
         bullet_lower = bullet.lower()
-        return any(re.search(pattern, bullet_lower) for pattern in cls.METHOD_PATTERNS)
+        # Whole words only: "through" must not match "throughput", nor "with" "within"
+        return any(re.search(rf"\b{pattern}\b", bullet_lower) for pattern in cls.METHOD_PATTERNS)
     
     @classmethod
     def _check_result(cls, bullet: str) -> bool:
@@ -572,17 +574,23 @@ class ActionVerbChecker:
         duplicates = []
         unique_count = 0
         
+        # Compare case-insensitively. "Led" and "led" are the same verb;
+        # a case-sensitive dict left that pair marked unique.
+        seen_folded: Dict[str, tuple[str, int]] = {}
         for i, bullet in enumerate(bullets):
             verb = cls.extract_action_verb(bullet)
             if verb:
-                if verb in verb_usage:
+                folded = verb.casefold()
+                if folded in seen_folded:
+                    first_surface, first_index = seen_folded[folded]
                     duplicates.append({
                         'verb': verb,
-                        'first_use': verb_usage[verb],
+                        'first_use': first_index,
                         'duplicate_at': i + 1,
-                        'suggestion': cls._get_alternative_verb(verb)
+                        'suggestion': cls._get_alternative_verb(first_surface)
                     })
                 else:
+                    seen_folded[folded] = (verb, i + 1)
                     verb_usage[verb] = i + 1
                     unique_count += 1
         
@@ -618,11 +626,12 @@ class ActionVerbChecker:
             'Reduced': ['Decreased', 'Minimized', 'Streamlined']
         }
         
-        if original_verb in alternatives:
-            return alternatives[original_verb][0]
-        
-        import random
-        return random.choice([v for v in cls.STRONG_ACTION_VERBS if v != original_verb])
+        folded = original_verb.casefold()
+        for known, options in alternatives.items():
+            if known.casefold() == folded:
+                return options[0]
+
+        return random.choice([v for v in cls.STRONG_ACTION_VERBS if v.casefold() != folded])
 
 
 def analyze_complete_resume(bullets: List[str]) -> Dict[str, Any]:

@@ -3,6 +3,7 @@ Cover Letter Service - 4-Paragraph Framework (Hook, Value, Alignment, CTA).
 Based on Aakash Gupta's methodology used in Apply-Pilot.
 """
 
+import json
 import logging
 from typing import Dict, Any, List, Optional
 from services.ai_service import AIService
@@ -46,11 +47,23 @@ class CoverLetterService:
         
         try:
             ai_service = AIService()
-            content = await ai_service.generate_text(prompt)
-            
-            # Clean up the output (remove AI artifacts)
-            content = cls._clean_content(content)
-            
+            # AIService exposes get_completion. generate_text was never a method,
+            # so this call raised AttributeError and the endpoint always 500'd.
+            content = await ai_service.get_completion(
+                prompt,
+                system_prompt="You are an expert career agent. Output only the cover letter text.",
+            )
+            content = cls._clean_content(content) if isinstance(content, str) else ""
+            try:
+                payload = json.loads(content)
+            except json.JSONDecodeError:
+                payload = None
+            if isinstance(payload, dict) and "error" in payload:
+                reason = "not configured" if payload["error"] == "API not configured" else "request failed"
+                raise RuntimeError(f"Cover letter generation is unavailable ({reason})")
+            if not content:
+                raise RuntimeError("Cover letter generation is unavailable")
+
             return {
                 "content": content,
                 "template": template_type if template_type in cls.TEMPLATES else "minimalist",

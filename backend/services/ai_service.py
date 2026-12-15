@@ -744,7 +744,13 @@ Best regards,
         if portfolio_match: result["website"] = portfolio_match.group(2)
         
         # Extract location
-        location_match = re.search(r'(Philadelphia|Pune|Boston|New York|San Francisco|Seattle|Los Angeles|Chicago|NJ|PA|CA|India|USA)[,\s]*([A-Z]{2})?\s*(\d{5})?', text, re.I)
+        # Whole words only ("ca" in "Jessica" is not California) and an uppercase state code.
+        location_match = re.search(
+            r'(?<![A-Za-z])(Philadelphia|Pune|Boston|New York|San Francisco|Seattle|Los Angeles|Chicago|NJ|PA|CA|India|USA)(?![A-Za-z])'
+            r'[,\s]*((?-i:[A-Z]{2}(?![A-Za-z])))?\s*(\d{5})?',
+            text,
+            re.I,
+        )
         if location_match:
             loc_parts = [p for p in location_match.groups() if p]
             result["location"] = " ".join(loc_parts)

@@ -1,5 +1,7 @@
 """Unit tests for AutofillService ATS mapping and JS script generation."""
 
+import json
+
 import pytest
 from services.autofill_service import (
     AutofillService,
@@ -54,6 +56,46 @@ def test_json_for_script_escaping():
     assert "\\u0026" in encoded
     assert "\\u2028" in encoded
     assert "\\u2029" in encoded
+
+
+def _script_object(script: str, name: str) -> dict:
+    marker = f"const {name} = "
+    start = script.index(marker) + len(marker)
+    value, _ = json.JSONDecoder().raw_decode(script[start:])
+    assert isinstance(value, dict)
+    return value
+
+
+def test_google_veteran_answer_is_stored_on_the_mapped_key():
+    """Google's field map reads data.veteran. The profile field is is_veteran.
+
+    The script stored the answer as data.is_veteran, which the fill loop never
+    reads, so a veteran status was dropped on every Google application.
+    """
+    script = AutofillService.generate_autofill_script(
+        {"name": "Jane Doe", "is_veteran": "No"},
+        platform="google",
+    )
+    data = _script_object(script, "data")
+    mapping = _script_object(script, "mapping")
+
+    assert "veteran" in mapping
+    assert data.get("veteran") == "No"
+
+    blank = _script_object(
+        AutofillService.generate_autofill_script({"name": "Ada Lovelace"}, "google"),
+        "data",
+    )
+    assert blank.get("veteran") is None
+
+    affirmed = _script_object(
+        AutofillService.generate_autofill_script(
+            {"name": "Ada Lovelace", "is_veteran": True},
+            "google",
+        ),
+        "data",
+    )
+    assert affirmed.get("veteran") == "Yes"
 
 
 def test_get_field_mappings_known_and_fallback():

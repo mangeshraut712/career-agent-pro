@@ -1,3 +1,5 @@
+import pytest
+
 """Unit tests for the 6-point BulletFramework and spinning strategy."""
 
 from services.bullet_framework import BulletFramework, CompanyStage
@@ -78,8 +80,6 @@ def test_validate_bullet_batch_handles_an_empty_batch():
     assert set(stats["framework_compliance"].values()) == {0}
 
 
-import pytest
-
 
 @pytest.mark.parametrize(
     "jd",
@@ -102,3 +102,21 @@ def test_detect_company_stage_still_reads_real_signals():
         BulletFramework.detect_company_stage("Series B hypergrowth company scaling OKRs")
         == CompanyStage.GROWTH_STAGE
     )
+def test_method_needs_a_whole_method_word():
+    for bullet in (
+        "Increased batch throughput",
+        "Cut onboarding time within one quarter",
+        "Improved aviation scheduling",
+        "Worked without supervision",
+    ):
+        assert BulletFramework.analyze_bullet(bullet).has_method is False, bullet
+
+
+def test_method_still_detected_for_whole_words():
+    for bullet in (
+        "Cut onboarding time using automated checklists",
+        "Reduced churn through targeted outreach",
+        "Grew revenue by implementing tiered pricing",
+        "Improved quality with peer review",
+    ):
+        assert BulletFramework.analyze_bullet(bullet).has_method is True, bullet

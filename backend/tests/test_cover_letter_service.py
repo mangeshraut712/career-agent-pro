@@ -4,6 +4,7 @@ Unit tests for CoverLetterService - 4-Paragraph Framework.
 
 import pytest
 from unittest.mock import AsyncMock, patch
+from services.ai_service import AIService
 from services.cover_letter_service import CoverLetterService
 
 
@@ -58,7 +59,7 @@ I would welcome the opportunity to discuss how I can contribute to your infrastr
 
     with patch("services.cover_letter_service.AIService") as mock_ai_cls:
         mock_ai_instance = AsyncMock()
-        mock_ai_instance.generate_text.return_value = mock_text
+        mock_ai_instance.get_completion.return_value = mock_text
         mock_ai_cls.return_value = mock_ai_instance
 
         job_data = {
@@ -80,12 +81,55 @@ I would welcome the opportunity to discuss how I can contribute to your infrastr
 
 
 @pytest.mark.asyncio
+async def test_generate_uses_the_completion_method_the_service_actually_has():
+    """Elite cover letters must go through AIService.get_completion.
+
+    AIService has no generate_text method. Calling it raised AttributeError,
+    so POST /generate-elite-cover-letter returned 500 even when the model
+    was configured.
+    """
+    letter = "I am writing to express my interest in the product role at Acme."
+    with patch.object(AIService, "get_completion", new_callable=AsyncMock) as completion:
+        completion.return_value = letter
+        result = await CoverLetterService.generate(
+            {"title": "Product Manager", "company": "Acme"},
+            {"name": "Ada Lovelace"},
+        )
+
+    completion.assert_awaited()
+    assert "express my interest" in result["content"]
+
+
+@pytest.mark.asyncio
 async def test_generate_fallback_template_on_invalid():
     """Invalid template names default back to minimalist."""
     with patch("services.cover_letter_service.AIService") as mock_ai_cls:
         mock_ai_instance = AsyncMock()
-        mock_ai_instance.generate_text.return_value = "Content"
+        mock_ai_instance.get_completion.return_value = "Content"
         mock_ai_cls.return_value = mock_ai_instance
 
         res = await CoverLetterService.generate({}, {}, template_type="nonexistent_type")
         assert res["template"] == "minimalist"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("response", ['{ "error": "unavailable" }', '{"code": 500, "error": "failed"}', "   "])
+async def test_generation_rejects_unusable_responses(response):
+    with patch("services.cover_letter_service.AIService") as service:
+        service.return_value.get_completion = AsyncMock(return_value=response)
+        with pytest.raises(RuntimeError, match="unavailable"):
+            await CoverLetterService.generate({}, {})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("response, reason", [
+    ('{"error":"API not configured"}', "not configured"),
+    ('{"error":"API request failed"}', "request failed"),
+    ('{"error":"provider detail"}', "request failed"),
+])
+async def test_generation_reports_only_known_failure_categories(response, reason):
+    with patch("services.cover_letter_service.AIService") as service:
+        service.return_value.get_completion = AsyncMock(return_value=response)
+        with pytest.raises(RuntimeError, match=reason) as exc:
+            await CoverLetterService.generate({}, {})
+        assert "provider detail" not in str(exc.value)

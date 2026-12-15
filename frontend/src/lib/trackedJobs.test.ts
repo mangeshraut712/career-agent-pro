@@ -40,6 +40,29 @@ describe("tracked job storage", () => {
     expect(removed).toEqual([{ ...saved, id: "job-2", title: "Other" }]);
   });
 
+  it("assigns unique ids without taking an existing job's id", () => {
+    const first = { id: "job-1", title: "First" };
+    const legacy = { title: "Legacy", description: "Keep me" };
+    const reserved = { id: "job-2", title: "Reserved" };
+    const jobs = withStableIds([first, legacy, reserved]);
+    expect(jobs.map((job) => job.id)).toEqual(["job-1", "job-3", "job-2"]);
+    expect(jobs[0]).toBe(first);
+    expect(updateStoredJobStatus(jobs, "job-3", "offer")).toEqual([
+      first, { ...legacy, id: "job-3", status: "offer" }, reserved,
+    ]);
+    expect(removeStoredJob(jobs, "job-3")).toEqual([first, reserved]);
+    expect(withStableIds(jobs)[1]).toBe(jobs[1]);
+  });
+
+  it("repairs saved duplicate ids without changing the first record", () => {
+    const first = { id: "job-0", title: "First" };
+    const second = { id: "job-0", title: "Another" };
+    const jobs = withStableIds([first, second]);
+    expect(jobs[0]).toBe(first);
+    expect(jobs[1]).toEqual({ id: "job-1", title: "Another" });
+    expect(removeStoredJob(jobs, "job-1")).toEqual([first]);
+  });
+
   it("ignores an unknown status and keeps a stable id that can be updated", () => {
     const stored = withStableIds([
       { title: "Role", status: "ghost", description: "Keep me" },

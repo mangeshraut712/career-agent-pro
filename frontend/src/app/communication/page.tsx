@@ -95,6 +95,7 @@ export default function CommunicationPage() {
         summary: profile?.summary || "",
         skills: profile?.skills || [],
         experience: profile?.experience || [],
+        education: profile?.education || [],
       };
 
       const jobPayload = {

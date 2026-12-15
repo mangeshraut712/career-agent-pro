@@ -115,6 +115,17 @@ class AutofillService:
         first_name = name_parts[0] if name_parts else ""
         last_name = " ".join(name_parts[1:]) if len(name_parts) > 1 else ""
         
+        # The Google map looks up "veteran". The profile field is is_veteran,
+        # so storing the answer under is_veteran meant the fill loop never saw it.
+        if "is_veteran" in resume_data:
+            raw_veteran = resume_data.get("is_veteran")
+        else:
+            raw_veteran = resume_data.get("veteran")
+        if isinstance(raw_veteran, bool):
+            veteran_answer = _optional_yes_no(raw_veteran)
+        else:
+            veteran_answer = _as_text(raw_veteran)
+
         data_to_fill = {
             "first_name": _as_text(first_name),
             "last_name": _as_text(last_name),
@@ -129,7 +140,7 @@ class AutofillService:
             "gender": _as_text(resume_data.get("gender")),
             "race": _as_text(resume_data.get("race")),
             "disability": _as_text(resume_data.get("disability")),
-            "is_veteran": _as_text(resume_data.get("is_veteran")),
+            "veteran": veteran_answer,
             "sexual_orientation": _as_text(resume_data.get("sexual_orientation"))
         }
         
