@@ -1,3 +1,5 @@
+import pytest
+
 """Unit tests for the 6-point BulletFramework and spinning strategy."""
 
 from services.bullet_framework import BulletFramework, CompanyStage
@@ -78,6 +80,28 @@ def test_validate_bullet_batch_handles_an_empty_batch():
     assert set(stats["framework_compliance"].values()) == {0}
 
 
+
+@pytest.mark.parametrize(
+    "jd",
+    [
+        "Manage stakeholder relationships for our Los Angeles office.",
+        "Compliance analyst role writing clean code.",
+    ],
+)
+def test_detect_company_stage_ignores_substrings_of_other_words(jd):
+    # "angel" is inside "Angeles" and "lean" is inside "clean"; neither is a stage signal.
+    assert BulletFramework.detect_company_stage(jd) == CompanyStage.ENTERPRISE
+
+
+def test_detect_company_stage_still_reads_real_signals():
+    assert (
+        BulletFramework.detect_company_stage("Angel-backed pre-seed startup, small team, rapid MVP iteration")
+        == CompanyStage.EARLY_STAGE
+    )
+    assert (
+        BulletFramework.detect_company_stage("Series B hypergrowth company scaling OKRs")
+        == CompanyStage.GROWTH_STAGE
+    )
 def test_method_needs_a_whole_method_word():
     for bullet in (
         "Increased batch throughput",

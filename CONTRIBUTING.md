@@ -53,6 +53,8 @@ cp .env.example .env
 ```
 
 #### Frontend Setup
+
+Use Node.js 22.12+ within the 22.x release line to match CI.
 ```bash
 cd frontend
 npm install
