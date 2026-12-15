@@ -1,6 +1,6 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Navbar } from "@/components/layout/Navbar";
 
 vi.mock("next/link", () => ({
@@ -21,6 +21,28 @@ vi.mock("next/link", () => ({
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
+
+function mockSystemTheme() {
+  const media = Object.assign(new EventTarget(), {
+    matches: false,
+    media: "(prefers-color-scheme: dark)",
+  });
+  vi.stubGlobal("matchMedia", () => media);
+
+  return (prefersDark: boolean) => {
+    act(() => {
+      media.matches = prefersDark;
+      media.dispatchEvent(
+        Object.assign(new Event("change"), { matches: prefersDark }),
+      );
+    });
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.documentElement.classList.remove("dark");
+});
 
 describe("Navbar", () => {
   beforeEach(() => {
@@ -64,5 +86,43 @@ describe("Navbar", () => {
       "aria-expanded",
       "false",
     );
+  });
+
+  it("follows operating system changes without a reload in system mode", async () => {
+    const changeSystemTheme = mockSystemTheme();
+    render(<Navbar />);
+    await screen.findByRole("button", { name: /current: system/ });
+
+    changeSystemTheme(true);
+    expect(document.documentElement).toHaveClass("dark");
+
+    changeSystemTheme(false);
+    expect(document.documentElement).not.toHaveClass("dark");
+  });
+
+  it("ignores operating system changes in manual modes and resumes following them in system mode", async () => {
+    const changeSystemTheme = mockSystemTheme();
+    render(<Navbar />);
+    const button = await screen.findByRole("button", {
+      name: /current: system/,
+    });
+
+    fireEvent.click(button);
+    expect(button).toHaveAccessibleName(/current: light/);
+    changeSystemTheme(true);
+    expect(document.documentElement).not.toHaveClass("dark");
+
+    fireEvent.click(button);
+    expect(button).toHaveAccessibleName(/current: dark/);
+    changeSystemTheme(false);
+    expect(document.documentElement).toHaveClass("dark");
+    changeSystemTheme(true);
+
+    fireEvent.click(button);
+    expect(button).toHaveAccessibleName(/current: system/);
+    expect(document.documentElement).toHaveClass("dark");
+
+    changeSystemTheme(false);
+    expect(document.documentElement).not.toHaveClass("dark");
   });
 });
