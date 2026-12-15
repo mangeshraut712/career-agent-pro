@@ -167,6 +167,7 @@ def test_resume_parser_pdf_page_limit_and_partial_page_failure():
             ResumeParser.extract_text_from_pdf(b"%PDF-too-long")
 
 
+
 def test_docx_resume_text_preserves_interleaved_paragraph_and_table_order():
     import io
 
@@ -197,3 +198,18 @@ def test_unknown_docx_block_preserves_surrounding_text(caplog):
         with caplog.at_level("DEBUG", logger="services.resume_parser"):
             assert ResumeParser.extract_text_from_docx(b"") == "Before\nAfter"
     assert "Skipping unknown DOCX block type: object" in caplog.text
+
+@pytest.mark.parametrize(
+    ("encoding", "bom"),
+    [
+        ("utf-8", b"\xef\xbb\xbf"),
+        ("utf-16-le", b"\xff\xfe"),
+        ("utf-16-be", b"\xfe\xff"),
+        ("utf-32-le", b"\xff\xfe\x00\x00"),
+        ("utf-32-be", b"\x00\x00\xfe\xff"),
+    ],
+)
+def test_text_resume_decodes_unicode_byte_order_marks(encoding, bom):
+    resume = "José García\nDéveloppeur"
+    assert ResumeParser.extract_text(bom + resume.encode(encoding), "resume.txt") == resume
+
