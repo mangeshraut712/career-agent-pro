@@ -115,3 +115,21 @@ def test_short_skill_names_are_kept(service):
 def test_skills_are_capped_at_25(service):
     text = ", ".join(f"Skill{i}" for i in range(40))
     assert len(service._parse_skills(text)) == 25
+
+
+# --- projects
+
+
+def test_project_names_keep_words_before_a_year(service):
+    text = (
+        "Remote\n"
+        "Resume Parser (Python, spaCy) 2023\n"
+        "• Parsed 10k resumes\n"
+        "Chat Builder Jan 2024 - Present\n"
+        "- Shipped streaming API\n"
+        "Not a project line\n"
+    )
+    projects = service._parse_projects(text)
+    assert [p["name"] for p in projects] == ["Resume Parser", "Chat Builder"]
+    assert projects[0]["description"] == "Parsed 10k resumes"
+    assert projects[1]["description"] == "Shipped streaming API"
