@@ -83,7 +83,7 @@ export function JobTracker({
       <div className="bg-gradient-to-r from-primary/5 via-purple-500/5 to-pink-500/5 border-b border-border/40 p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shadow-lg">
+            <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-lg">
               <Briefcase className="w-5 h-5 text-white" />
             </div>
             <h2 className="text-xl font-semibold">Job Applications</h2>

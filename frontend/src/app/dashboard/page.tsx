@@ -305,7 +305,7 @@ export default function DashboardPage() {
               <AppleCard className="overflow-hidden border-border/40">
                 <div className="bg-gradient-to-br from-primary/10 via-purple-500/10 to-pink-500/10 p-6 border-b border-border/20">
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shadow-lg">
+                    <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center shadow-lg">
                       <Sparkles className="w-6 h-6 text-white" />
                     </div>
                     <div>
@@ -353,7 +353,7 @@ export default function DashboardPage() {
                     <Award className="w-5 h-5 text-primary" />
                     Profile Strength
                   </h2>
-                  <span className="text-3xl font-bold bg-gradient-to-r from-primary to-purple-500 bg-clip-text text-transparent">
+                  <span className="text-3xl font-bold text-primary">
                     {profileComplete}%
                   </span>
                 </div>
@@ -362,7 +362,7 @@ export default function DashboardPage() {
                     initial={{ width: 0 }}
                     animate={{ width: `${profileComplete}%` }}
                     transition={{ duration: 1, delay: 0.8, ease: "easeOut" }}
-                    className="h-full bg-gradient-to-r from-primary via-purple-500 to-pink-500 rounded-full relative overflow-hidden"
+                    className="h-full bg-primary rounded-full relative overflow-hidden"
                   >
                     {/* Animated shine effect */}
                     <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent" />

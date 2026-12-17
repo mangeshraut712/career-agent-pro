@@ -93,7 +93,7 @@ export function AnalysisResult({ job, onSave }: AnalysisResultProps) {
         <div className="p-8 sm:p-10 border-b border-border/40 bg-gradient-to-br from-primary/[0.03] to-purple-500/[0.03]">
           <div className="flex flex-col sm:flex-row items-start justify-between gap-6">
             <div className="flex items-start gap-5">
-              <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center font-bold text-3xl text-white shadow-2xl shadow-primary/20 shrink-0">
+              <div className="w-20 h-20 rounded-3xl bg-primary flex items-center justify-center font-bold text-3xl text-white shadow-2xl shadow-primary/20 shrink-0">
                 {job.company.charAt(0)}
               </div>
               <div>
@@ -238,7 +238,7 @@ export function AnalysisResult({ job, onSave }: AnalysisResultProps) {
                 className="flex-1 min-w-[200px]"
                 onClick={onSave}
               >
-                <AppleButton className="w-full h-14 bg-gradient-to-r from-primary to-purple-600 font-bold tracking-tight text-white gap-2 shadow-xl shadow-primary/20">
+                <AppleButton className="w-full h-14 bg-primary font-bold tracking-tight text-white gap-2 shadow-xl shadow-primary/20">
                   <Sparkles size={18} />
                   Optimize Resume
                 </AppleButton>

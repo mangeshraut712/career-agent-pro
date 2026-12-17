@@ -44,7 +44,7 @@ export function HeroDashboard() {
               <div className="grid grid-cols-3 gap-6">
                 <motion.div
                   whileHover={{ scale: 1.05 }}
-                  className="h-24 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white p-4"
+                  className="h-24 rounded-2xl bg-primary text-white p-4"
                 >
                   <div className="opacity-50 text-xs font-bold uppercase tracking-wider mb-2">
                     Match Score

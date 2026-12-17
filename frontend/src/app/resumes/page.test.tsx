@@ -79,7 +79,7 @@ describe("ResumesPage exports", () => {
   it("uses the PDF export client instead of only showing a success message", async () => {
     render(<ResumesPage />);
 
-    fireEvent.click(screen.getByRole("button", { name: /render final pdf/i }));
+    fireEvent.click(screen.getByRole("button", { name: /export pdf/i }));
 
     await waitFor(() => {
       expect(mocks.exportResumePdf).toHaveBeenCalledWith(
@@ -120,7 +120,7 @@ describe("ResumesPage exports", () => {
     );
     render(<ResumesPage />);
 
-    const button = screen.getByRole("button", { name: /render final pdf/i });
+    const button = screen.getByRole("button", { name: /export pdf/i });
     fireEvent.click(button);
     await waitFor(() => expect(mocks.exportResumePdf).toHaveBeenCalledOnce());
 
@@ -149,7 +149,7 @@ describe("ResumesPage exports", () => {
     mocks.post.mockRejectedValue(new Error("offline"));
 
     render(<ResumesPage />);
-    fireEvent.click(screen.getByRole("button", { name: /initiate deep forge/i }));
+    fireEvent.click(screen.getByRole("button", { name: /draft résumé/i }));
 
     expect(await screen.findByText(/Verified Skills \(0\)/)).toBeInTheDocument();
     expect(screen.getByText(/Optimization Req\. \(2\)/)).toBeInTheDocument();

@@ -212,15 +212,14 @@ export default function InterviewPrepPage() {
               <Headphones size={24} />
             </div>
             <h2 className="text-sm font-black uppercase tracking-[0.2em] text-indigo-500/80">
-              Virtual Coach
+              Application desk
             </h2>
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6">
-            Interview <span className="text-indigo-500">Simulation.</span>
+            Interview <span className="text-indigo-500">practice</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            Master the art of the interview with real-time AI feedback and
-            scenario-based training.
+            Pick a topic and practice answering a question. Compare your answer with the example.
           </p>
         </motion.div>
 
@@ -275,23 +274,12 @@ export default function InterviewPrepPage() {
                 <div className="flex items-center gap-2 mb-4">
                   <Clock size={16} className="text-primary" />
                   <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground">
-                    Session Stats
+                    Practice tip
                   </h3>
                 </div>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-end">
-                    <div className="text-3xl font-black">12</div>
-                    <div className="text-xs font-bold text-emerald-500 mb-1">
-                      +3 today
-                    </div>
-                  </div>
-                  <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-                    <div className="h-full w-[60%] bg-gradient-to-r from-primary to-purple-500 rounded-full" />
-                  </div>
-                  <p className="text-[10px] font-medium text-muted-foreground">
-                    Questions practiced this week
-                  </p>
-                </div>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Start with a specific situation. Explain what you did, then describe the result.
+                </p>
               </AppleCard>
             </motion.div>
           </div>

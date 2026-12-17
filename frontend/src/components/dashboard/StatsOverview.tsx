@@ -51,7 +51,7 @@ export function StatsOverview({ stats }: StatsOverviewProps) {
                   {stat.change}
                 </span>
               </div>
-              <div className="text-3xl sm:text-4xl font-bold mb-2 bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent">
+              <div className="text-3xl sm:text-4xl font-bold mb-2 text-primary">
                 {stat.value}
               </div>
               <div className="text-sm text-muted-foreground font-medium">

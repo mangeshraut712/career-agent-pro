@@ -96,7 +96,7 @@ export default function CompetencyBreakdown({
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="p-6 bg-gradient-to-r from-blue-500 to-purple-600 rounded-2xl text-white shadow-lg"
+          className="p-6 bg-primary rounded-2xl text-white shadow-lg"
         >
           <div className="flex items-center justify-between">
             <div>
@@ -166,7 +166,7 @@ export default function CompetencyBreakdown({
               {/* Weightage Bar */}
               <div className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                 <motion.div
-                  className="h-full bg-gradient-to-r from-blue-500 to-purple-600"
+                  className="h-full bg-primary"
                   initial={{ width: 0 }}
                   animate={{ width: `${comp.weightage}%` }}
                   transition={{ duration: 0.8, delay: index * 0.1 + 0.2 }}

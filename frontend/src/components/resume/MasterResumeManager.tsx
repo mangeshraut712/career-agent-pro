@@ -305,7 +305,7 @@ export default function MasterResumeManager() {
           <motion.div
             initial={{ y: 100, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            className="bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-full shadow-2xl px-6 py-4 flex items-center gap-4"
+            className="bg-primary text-white rounded-full shadow-2xl px-6 py-4 flex items-center gap-4"
           >
             <span className="font-semibold">
               {selectedBullets.size} bullet

@@ -441,7 +441,7 @@ export default function ProfilePage() {
             <div className="flex flex-col lg:flex-row items-center justify-between gap-10">
               <div className="flex flex-col sm:flex-row items-center gap-8">
                 <div className="relative">
-                  <div className="w-32 h-32 rounded-[2.5rem] bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center text-white text-5xl font-black shadow-2xl shadow-blue-500/20">
+                  <div className="w-32 h-32 rounded-[2.5rem] bg-primary flex items-center justify-center text-white text-5xl font-black shadow-2xl shadow-blue-500/20">
                     {profile.name ? (
                       profile.name
                         .split(" ")
@@ -458,7 +458,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="text-center sm:text-left">
                   <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-2 leading-none">
-                    {profile.name || "Set Identity"}
+                    {profile.name || "Add your name"}
                   </h1>
                   <p className="text-xl text-muted-foreground font-medium flex items-center justify-center sm:justify-start gap-2">
                     <Briefcase size={18} className="text-primary" />
@@ -536,7 +536,7 @@ export default function ProfilePage() {
             <AppleCard className="p-3 border-border/40 rounded-[2rem] overflow-hidden bg-card/60 backdrop-blur-sm">
               <div className="p-4 mb-2">
                 <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">
-                  Career Architecture
+                  Profile sections
                 </span>
               </div>
               {navItems.map((item) => (
@@ -581,14 +581,14 @@ export default function ProfilePage() {
                   initial={{ width: 0 }}
                   animate={{ width: `${completeness}%` }}
                   transition={{ duration: 1.2, ease: "circOut" }}
-                  className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 rounded-full relative"
+                  className="h-full bg-primary rounded-full relative"
                 >
                   <div className="absolute inset-0 bg-white/20 animate-[shimmer_2s_infinite]" />
                 </motion.div>
               </div>
               <p className="text-[10px] text-center mt-4 font-bold text-muted-foreground/60 leading-relaxed uppercase tracking-widest">
                 {completeness < 100
-                  ? "Finish all nodes for AI priority"
+                  ? "Complete the remaining profile sections"
                   : "System fully synchronized"}
               </p>
             </AppleCard>
@@ -618,7 +618,7 @@ export default function ProfilePage() {
                           <User size={20} />
                         </div>
                         <h2 className="text-2xl font-black tracking-tight">
-                          Personal Identity
+                          Contact details
                         </h2>
                       </div>
 
@@ -646,7 +646,7 @@ export default function ProfilePage() {
                           id="email"
                           name="email"
                           icon={<Mail size={18} />}
-                          label="Digital Contact"
+                          label="Email"
                           value={profile.email}
                           onChange={(v) => handleInputChange("email", v)}
                           placeholder="hello@company.com"
@@ -656,7 +656,7 @@ export default function ProfilePage() {
                           id="phone"
                           name="phone"
                           icon={<Phone size={18} />}
-                          label="Direct Line"
+                          label="Phone"
                           value={profile.phone}
                           onChange={(v) => handleInputChange("phone", v)}
                           placeholder="+1 (555) 000-0000"
@@ -674,7 +674,7 @@ export default function ProfilePage() {
                           id="linkedin"
                           name="linkedin"
                           icon={<Linkedin size={18} />}
-                          label="LinkedIn Node"
+                          label="LinkedIn"
                           value={profile.linkedin}
                           onChange={(v) => handleInputChange("linkedin", v)}
                           placeholder="linkedin.com/in/username"
@@ -683,7 +683,7 @@ export default function ProfilePage() {
                           id="github"
                           name="github"
                           icon={<Github size={18} />}
-                          label="GitHub Pulse"
+                          label="GitHub"
                           value={profile.github}
                           onChange={(v) => handleInputChange("github", v)}
                           placeholder="github.com/username"
@@ -692,7 +692,7 @@ export default function ProfilePage() {
                           id="portfolio"
                           name="portfolio"
                           icon={<Globe size={18} />}
-                          label="Work Showcase"
+                          label="Portfolio"
                           value={profile.portfolio}
                           onChange={(v) => handleInputChange("portfolio", v)}
                           placeholder="yourportfolio.io"
@@ -740,7 +740,7 @@ export default function ProfilePage() {
                       <div className="space-y-6">
                         {profile.experience.length === 0 ? (
                           <EmptySection
-                            message="No narrative nodes detected."
+                            message="Add your first role."
                             icon={History}
                             onAdd={addExperience}
                             color="purple"
@@ -832,7 +832,7 @@ export default function ProfilePage() {
                       <div className="space-y-6">
                         {profile.projects.length === 0 ? (
                           <EmptySection
-                            message="No project nodes deployed."
+                            message="Add a project."
                             icon={Zap}
                             onAdd={addProject}
                             color="purple"
@@ -1246,7 +1246,7 @@ function ExperienceNode({
       onKeyDown={(event) => editOnKeyDown(event, onEdit)}
       className="p-6 border border-border/40 rounded-[2rem] hover:border-purple-500/40 hover:bg-purple-500/[0.02] cursor-pointer transition-all flex items-start gap-6 group bg-card shadow-sm"
     >
-      <div className="w-16 h-16 rounded-[1.5rem] bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center font-black text-2xl text-white shadow-lg shadow-purple-500/20 group-hover:scale-110 transition-transform">
+      <div className="w-16 h-16 rounded-[1.5rem] bg-primary flex items-center justify-center font-black text-2xl text-white shadow-lg shadow-purple-500/20 group-hover:scale-110 transition-transform">
         {exp.company?.charAt(0) || "?"}
       </div>
       <div className="flex-1">
@@ -1365,7 +1365,7 @@ function ProjectNode({
       onKeyDown={(event) => editOnKeyDown(event, onEdit)}
       className="p-6 border border-border/40 rounded-[2rem] hover:border-indigo-500/40 hover:bg-indigo-500/[0.02] cursor-pointer transition-all flex items-start gap-6 group bg-card shadow-sm"
     >
-      <div className="w-16 h-16 rounded-[1.5rem] bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 group-hover:scale-110 transition-transform">
+      <div className="w-16 h-16 rounded-[1.5rem] bg-primary flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 group-hover:scale-110 transition-transform">
         <Zap size={28} />
       </div>
       <div className="flex-1">

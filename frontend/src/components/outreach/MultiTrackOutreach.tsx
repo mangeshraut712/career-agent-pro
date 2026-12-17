@@ -267,7 +267,7 @@ export default function MultiTrackOutreach({
               `Subject: ${currentMessage.subject}\n\n${currentMessage.body}`,
             );
           }}
-          className="mt-4 w-full py-3 px-6 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-lg font-semibold shadow-lg hover:shadow-xl transition-all"
+          className="mt-4 w-full py-3 px-6 bg-primary hover:from-blue-700 hover:to-purple-700 text-white rounded-lg font-semibold shadow-lg hover:shadow-xl transition-all"
         >
           📋 Copy to Clipboard
         </button>

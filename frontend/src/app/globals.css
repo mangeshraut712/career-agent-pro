@@ -51,14 +51,14 @@
 
 /* Apple Light Theme - Pure White Background */
 :root {
-  --radius: 12px;
-  --background: #ffffff;
-  --foreground: #1d1d1f;
+  --radius: 6px;
+  --background: #faf9f3;
+  --foreground: #182438;
   --card: #ffffff;
   --card-foreground: #1d1d1f;
   --popover: #ffffff;
   --popover-foreground: #1d1d1f;
-  --primary: #0071e3;
+  --primary: #2546bc;
   --primary-foreground: #ffffff;
   --secondary: #f5f5f7;
   --secondary-foreground: #1d1d1f;
@@ -540,4 +540,17 @@
 
 .animate-slide-in-right {
   animation: slide-in-right 0.3s ease-out;
+}
+
+/* Application desk */
+main h1, main h2, footer h2 {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+main :is(input, textarea, select) { border-radius: 5px; }
+main .rounded-3xl, main .rounded-2xl, nav .rounded-2xl { border-radius: 8px; }
+main .shadow-xl, main .shadow-lg, nav .shadow-xl {
+  box-shadow: 0 3px 10px rgb(24 36 56 / 6%);
 }

@@ -236,15 +236,14 @@ export default function BulletLibraryPage() {
               <Target size={24} />
             </div>
             <h2 className="text-sm font-black uppercase tracking-[0.2em] text-amber-500/80">
-              Impact Arsenal
+              Application desk
             </h2>
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6">
             Bullet <span className="text-amber-500">Library.</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            Build a repository of high-impact achievements. Auto-select the
-            perfect points for every application.
+            Save examples of your work, then choose the ones that support each application.
           </p>
         </motion.div>
 

@@ -165,15 +165,14 @@ export default function FitAnalysisPage() {
               <Target size={24} />
             </div>
             <h2 className="text-sm font-black uppercase tracking-[0.2em] text-orange-500/80">
-              Fit Intelligence
+              Application desk
             </h2>
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6">
-            Strategic <span className="text-orange-500">Alignment.</span>
+            Job <span className="text-primary">fit</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            Precision-engineered analysis of your experience against market
-            demands.
+            Compare the job requirements with the experience in your profile.
           </p>
         </motion.div>
 
@@ -188,7 +187,7 @@ export default function FitAnalysisPage() {
               <div className="flex items-center justify-between mb-8">
                 <h3 className="font-bold flex items-center gap-2">
                   <Briefcase className="text-primary" size={18} />
-                  Target JD
+                  Job description
                 </h3>
                 <Link
                   href="/jobs"
@@ -214,7 +213,7 @@ export default function FitAnalysisPage() {
               ) : (
                 <div className="py-6 text-center border-2 border-dashed border-border/40 rounded-3xl">
                   <p className="text-xs font-bold text-muted-foreground/60 mb-4">
-                    No Data Input
+                    No job selected
                   </p>
                   <Link href="/jobs">
                     <AppleButton
@@ -239,7 +238,7 @@ export default function FitAnalysisPage() {
               <div className="flex items-center justify-between mb-8">
                 <h3 className="font-bold flex items-center gap-2">
                   <Award className="text-purple-500" size={18} />
-                  Candidate ID
+                  Your profile
                 </h3>
                 <Link
                   href="/profile"
@@ -309,7 +308,7 @@ export default function FitAnalysisPage() {
                     className="text-white group-hover:scale-110 transition-transform"
                   />
                   <span className="text-lg font-black tracking-widest uppercase">
-                    Start Engine
+                    Compare
                   </span>
                 </>
               )}
@@ -515,7 +514,7 @@ export default function FitAnalysisPage() {
 
                 {/* AI Strategy Sidebar */}
                 <div className="lg:col-span-4 space-y-10">
-                  <AppleCard className="p-8 border-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 text-white rounded-[2.5rem] shadow-2xl shadow-purple-500/20">
+                  <AppleCard className="p-8 border-0 bg-primary text-white rounded-[2.5rem] shadow-2xl shadow-purple-500/20">
                     <Zap size={32} className="mb-6 text-yellow-300" />
                     <h3 className="text-2xl font-black mb-4">Spin Strategy</h3>
                     <p className="text-indigo-50/90 leading-relaxed font-medium mb-8">
@@ -599,7 +598,7 @@ export default function FitAnalysisPage() {
             </div>
             <h3 className="text-xl font-bold mb-2">No Analysis Loaded</h3>
             <p className="text-sm font-medium">
-              Connect your Profile and target JD to calculate alignment.
+              Select a job and complete your profile to compare them.
             </p>
           </motion.div>
         )}

@@ -207,8 +207,7 @@ export default function AnalyzeJobPage() {
             Paste. Analyze. <span className="text-primary italic">Apply.</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Instantly extract requirements, skills, and match probability from
-            any job posting.
+            Paste a job description to identify the skills and experience it asks for.
           </p>
         </motion.div>
 
@@ -352,7 +351,7 @@ export default function AnalyzeJobPage() {
               transition={{ delay: 0.4 }}
               className="space-y-4"
             >
-              <AppleCard className="p-6 border-border/40 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-[2rem]">
+              <AppleCard className="p-6 border-border/40 bg-primary text-white rounded-[2rem]">
                 <Sparkles size={24} className="mb-4 text-indigo-200" />
                 <h3 className="text-lg font-bold mb-2">Power Move</h3>
                 <p className="text-sm text-indigo-50/80 leading-relaxed font-medium">

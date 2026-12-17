@@ -198,7 +198,7 @@ export default function SpinningEngine({
         className={`w-full py-3 px-6 rounded-lg font-semibold transition-all ${
           isSpinning || !originalText
             ? "bg-gray-300 dark:bg-gray-700 text-gray-500 cursor-not-allowed"
-            : "bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl"
+            : "bg-primary hover:from-blue-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl"
         }`}
       >
         {isSpinning ? "Adapting Language..." : "✨ Adapt Language"}

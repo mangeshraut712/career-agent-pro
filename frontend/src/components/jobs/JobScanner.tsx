@@ -46,7 +46,7 @@ export function JobScanner({ onAnalyze, isAnalyzing }: JobScannerProps) {
             disabled={isAnalyzing}
             className="w-full md:w-auto px-8 py-5 h-auto text-lg font-bold shadow-xl shadow-primary/25 relative overflow-hidden group"
           >
-            <div className="absolute inset-0 bg-gradient-to-r from-primary to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <div className="absolute inset-0 bg-primary opacity-0 group-hover:opacity-100 transition-opacity" />
             <span className="relative z-10 flex items-center gap-2">
               {isAnalyzing ? (
                 <>

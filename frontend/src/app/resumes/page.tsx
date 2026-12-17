@@ -273,14 +273,14 @@ export default function ResumesPage() {
               <Cpu size={24} />
             </div>
             <h2 className="text-sm font-black uppercase tracking-[0.2em] text-emerald-500/80">
-              Optimization Engine
+              Application desk
             </h2>
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6">
-            Resume <span className="text-emerald-500">Forge.</span>
+            Resume <span className="text-emerald-500">drafts</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            Precision tailoring for your most critical professional document.
+            Choose a job and review the experience you want to include in your résumé.
           </p>
         </motion.div>
 
@@ -301,7 +301,7 @@ export default function ResumesPage() {
 
                   <div className="flex-1 w-full p-6 rounded-[2rem] bg-secondary/30 border border-border/20 text-center md:text-left">
                     <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground block mb-3">
-                      Input Identity
+                      Your profile
                     </span>
                     <h3 className="text-lg font-black">
                       {profile?.name || "No User Profile"}
@@ -313,13 +313,13 @@ export default function ResumesPage() {
 
                   <div className="flex-1 w-full p-6 rounded-[2rem] bg-primary/5 border border-primary/10 text-center md:text-left">
                     <span className="text-[10px] font-black uppercase tracking-widest text-primary/60 block mb-3">
-                      Target Objective
+                      Target job
                     </span>
                     <h3 className="text-lg font-black">
                       {currentJob?.title || "No Job Target"}
                     </h3>
                     <p className="text-xs font-bold text-muted-foreground truncate">
-                      {currentJob?.company || "Connect Job Node"}
+                      {currentJob?.company || "Select job"}
                     </p>
                   </div>
                 </div>
@@ -343,7 +343,7 @@ export default function ResumesPage() {
                     ) : (
                       <>
                         <Zap size={20} className="text-white fill-white" />
-                        Initiate Deep Forge
+                        Draft résumé
                       </>
                     )}
                   </AppleButton>
@@ -542,11 +542,11 @@ export default function ResumesPage() {
 
           {/* Sidebar Control Panel */}
           <div className="lg:col-span-4 space-y-8">
-            {/* Deployment Suite */}
+            {/* Export options */}
             <motion.div {...FADE_IN} transition={{ delay: 0.2 }}>
               <AppleCard className="p-8 border-0 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-[2.5rem] shadow-2xl">
                 <h3 className="text-xl font-black mb-6 tracking-tight">
-                  Deployment Suite
+                  Export options
                 </h3>
                 <div className="space-y-4">
                   <AppleButton
@@ -555,7 +555,7 @@ export default function ResumesPage() {
                     className="w-full h-14 bg-white/10 hover:bg-white/20 border-white/10 text-white font-bold backdrop-blur-md justify-start gap-4 px-6"
                   >
                     <FileDown size={20} className="text-emerald-400" />
-                    {isExporting ? "Rendering PDF..." : "Render Final PDF"}
+                    {isExporting ? "Rendering PDF..." : "Export PDF"}
                   </AppleButton>
                   <AppleButton
                     className="w-full h-14 bg-white/10 hover:bg-white/20 border-white/10 text-white font-bold backdrop-blur-md justify-start gap-4 px-6"
@@ -573,19 +573,9 @@ export default function ResumesPage() {
                     Platform Autofill
                   </AppleButton>
                 </div>
-                <div className="mt-8 pt-8 border-t border-white/10">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60">
-                      Last Sync
-                    </span>
-                    <span className="text-[10px] font-black opacity-60">
-                      Just Now
-                    </span>
-                  </div>
-                  <p className="text-[10px] leading-relaxed opacity-40 font-bold uppercase tracking-widest text-center">
-                    Export system ready for high-volume submission
-                  </p>
-                </div>
+                <p className="mt-8 pt-6 border-t border-white/20 text-sm">
+                  Check dates, contact details and claims before sharing your résumé.
+                </p>
               </AppleCard>
             </motion.div>
 

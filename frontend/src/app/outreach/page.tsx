@@ -171,15 +171,14 @@ export default function OutreachStrategyPage() {
               <Target size={24} />
             </div>
             <h2 className="text-sm font-black uppercase tracking-[0.2em] text-cyan-500/80">
-              Engagement Command
+              Application desk
             </h2>
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6">
-            Outreach <span className="text-cyan-500">Pulse.</span>
+            Outreach <span className="text-cyan-500">messages</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            Multi-channel networking matrix designed to maximize conversion from
-            application to interaction.
+            Choose a job and a channel to draft an introduction or follow-up.
           </p>
         </motion.div>
 
@@ -476,7 +475,7 @@ export default function OutreachStrategyPage() {
                     <History size={64} />
                   </div>
                   <h3 className="text-3xl font-black tracking-tight uppercase mb-4">
-                    Command Terminal Idle
+                    No draft yet
                   </h3>
                   <p className="text-xs font-black uppercase tracking-[0.3em] max-w-sm text-center">
                     Protocol initiation required. Connect job objective and

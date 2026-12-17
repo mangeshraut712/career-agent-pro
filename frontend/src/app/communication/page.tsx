@@ -45,31 +45,31 @@ const templates: Record<
 > = {
   cover_letter: {
     icon: FileText,
-    label: "Cover Narrative",
+    label: "Cover letter",
     color: "bg-purple-500",
     gradient: "from-purple-500 to-indigo-600",
-    description: "Strategic professional introduction",
+    description: "Introduce yourself to the hiring team",
   },
   email: {
     icon: Mail,
     label: "Direct Outreach",
     color: "bg-blue-500",
     gradient: "from-blue-500 to-cyan-500",
-    description: "Recruiter-first email briefing",
+    description: "Email a recruiter",
   },
   linkedin: {
     icon: Linkedin,
-    label: "Network Pulse",
+    label: "Connection request",
     color: "bg-[#0a66c2]",
     gradient: "from-[#0a66c2] to-[#0077b5]",
-    description: "Connection request protocol",
+    description: "Introduce yourself to a new contact",
   },
   follow_up: {
     icon: MessageSquare,
-    label: "Momentum Lock",
+    label: "Follow-up",
     color: "bg-emerald-500",
     gradient: "from-emerald-500 to-teal-600",
-    description: "Post-engagement follow-up",
+    description: "Write after a conversation",
   },
 };
 
@@ -200,15 +200,14 @@ ${name}`,
               <PenTool size={24} />
             </div>
             <h2 className="text-sm font-black uppercase tracking-[0.2em] text-purple-500/80">
-              Voice Studio
+              Application desk
             </h2>
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6">
-            Message <span className="text-purple-500">Forge.</span>
+            Message <span className="text-purple-500">drafts</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            Precision-crafted narratives designed to bridge the gap between your
-            identity and their requirements.
+            Choose a job and a message type. Check the details before sending your draft.
           </p>
         </motion.div>
 
@@ -220,7 +219,7 @@ ${name}`,
                 <div className="flex items-center gap-2 mb-6">
                   <Layout size={16} className="text-primary" />
                   <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground">
-                    Select Protocol
+                    Message type
                   </h3>
                 </div>
                 <div className="space-y-3">
@@ -431,14 +430,13 @@ ${name}`,
                             Studio Awaiting Input
                           </h3>
                           <p className="text-sm font-bold text-muted-foreground leading-relaxed">
-                            Select your communication protocol and initiate the
-                            forge to begin crafting your narrative.
+                            Choose a message type and job to draft a note.
                           </p>
                         </div>
                         <AppleButton
                           onClick={generateMessage}
                           disabled={!currentJob}
-                          className="h-14 px-10 bg-gradient-to-r from-purple-500 to-indigo-600 font-black tracking-widest uppercase text-xs shadow-xl shadow-purple-500/20"
+                          className="h-14 px-10 bg-primary font-black tracking-widest uppercase text-xs shadow-xl shadow-purple-500/20"
                         >
                           <Zap size={18} className="mr-2 fill-white" />
                           Initialize Studio

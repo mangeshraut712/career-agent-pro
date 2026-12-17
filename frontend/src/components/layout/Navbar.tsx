@@ -141,18 +141,18 @@ export function Navbar() {
               whileTap={{ scale: 0.95 }}
               className="relative"
             >
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary via-blue-500 to-purple-600 flex items-center justify-center shadow-xl shadow-primary/30 group-hover:shadow-2xl group-hover:shadow-primary/40 transition-all duration-300">
+              <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center shadow-xl shadow-primary/30 group-hover:shadow-2xl group-hover:shadow-primary/40 transition-all duration-300">
                 <Sparkles className="w-5 h-5 text-white drop-shadow-lg" />
               </div>
               {/* Glow effect */}
-              <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-primary to-purple-600 blur-xl opacity-50 group-hover:opacity-75 transition-opacity -z-10" />
+              <div className="absolute inset-0 rounded-2xl bg-primary blur-xl opacity-50 group-hover:opacity-75 transition-opacity -z-10" />
             </motion.div>
             <span className="text-lg sm:text-xl font-bold tracking-tight">
               Career
-              <span className="bg-gradient-to-r from-primary via-blue-500 to-purple-500 bg-clip-text text-transparent">
+              <span className="text-primary">
                 Agent
               </span>
-              <span className="bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
+              <span className="text-primary">
                 Pro
               </span>
             </span>
@@ -230,7 +230,7 @@ export function Navbar() {
                       boxShadow: "0 10px 30px -5px rgba(0, 113, 227, 0.35)",
                     }}
                     whileTap={{ scale: 0.98 }}
-                    className="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-primary via-blue-600 to-purple-600 text-white font-semibold text-sm shadow-lg shadow-primary/25 overflow-hidden"
+                    className="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-white font-semibold text-sm shadow-lg shadow-primary/25 overflow-hidden"
                   >
                     <span className="relative z-10">Analyze Job</span>
                     <ArrowRight
@@ -323,7 +323,7 @@ export function Navbar() {
                 className="pt-4"
               >
                 <Link href="/jobs" onClick={() => setMobileMenuOpen(false)}>
-                  <button className="w-full relative overflow-hidden inline-flex items-center justify-center gap-2 px-5 py-4 rounded-2xl bg-gradient-to-r from-primary via-blue-600 to-purple-600 text-white font-semibold text-sm shadow-lg shadow-primary/25">
+                  <button className="w-full relative overflow-hidden inline-flex items-center justify-center gap-2 px-5 py-4 rounded-2xl bg-primary text-white font-semibold text-sm shadow-lg shadow-primary/25">
                     <ArrowRight size={16} />
                     Analyze Job
                     {/* Animated shine */}
