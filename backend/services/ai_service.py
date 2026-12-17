@@ -13,6 +13,11 @@ from env_loader import get_api_key, is_ai_enabled, get_ai_status
 logger = logging.getLogger(__name__)
 
 
+# A month name (or abbreviation) and year, e.g. "Jan 2020", "Sept. 2019".
+# Matching any capitalised word here read "Engineer 2017" as a start date.
+MONTH_YEAR = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}'
+
+
 class AIService:
     """AI Service using OpenRouter API for resume parsing and enhancement.
     
@@ -532,7 +537,7 @@ Best regards,
         
         for i, line in enumerate(lines):
             date_match = re.search(
-                r'([A-Z][a-z]{2,8}\s*\d{4}|(?:19|20)\d{2})\s*[–\-to]+\s*([A-Z][a-z]{2,8}\s*\d{4}|(?:19|20)\d{2}|Present|Current|Now)',
+                rf'({MONTH_YEAR}|(?:19|20)\d{{2}})\s*[–\-to]+\s*({MONTH_YEAR}|(?:19|20)\d{{2}}|Present|Current|Now)',
                 line, re.I
             )
             

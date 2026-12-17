@@ -33,3 +33,39 @@ def test_strip_fences_takes_the_first_block_and_leaves_plain_text(service):
     assert service._strip_fences('Here:\n' + FENCE + 'json\n[1]\n' + FENCE + '\nThanks') == "[1]"
     letter = "I built json APIs for payments."
     assert service._strip_fences(letter) == letter
+
+
+# --- experience
+
+EXPERIENCE = """Acme Corp, San Francisco, CA
+Senior Engineer Jan 2020 - Present
+• Led migration of billing to event sourcing
+• short
+Beta Inc
+Engineer 2017 - 2019
+- Built ingestion pipeline handling 2M events/day
+Gamma Labs, Remote
+Intern Sept. 2016 to Dec 2016
+"""
+
+
+def test_experience_entries_split_on_date_lines(service):
+    entries = service._parse_experience(EXPERIENCE)
+    assert [e["company"] for e in entries] == ["Acme Corp", "Beta Inc", "Gamma Labs"]
+    assert entries[0]["location"] == "San Francisco, CA"
+    assert entries[0]["duration"] == "Jan 2020 - Present"
+    # Bullets of 15 characters or fewer are dropped.
+    assert entries[0]["description"] == "Led migration of billing to event sourcing"
+    assert entries[2]["location"] == "Remote"
+    assert entries[2]["duration"] == "Sept. 2016 - Dec 2016"
+
+
+def test_a_role_before_a_bare_year_is_not_read_as_a_month(service):
+    beta = service._parse_experience(EXPERIENCE)[1]
+    assert beta["role"] == "Engineer"
+    assert beta["duration"] == "2017 - 2019"
+    assert beta["description"] == "Built ingestion pipeline handling 2M events/day"
+
+
+def test_experience_without_dates_is_empty(service):
+    assert service._parse_experience("Acme Corp\n• did things for a long time") == []
