@@ -471,7 +471,9 @@ Return ONLY the letter with blank lines between paragraphs.
     @staticmethod
     def _strip_fences(content: str) -> str:
         if "```" in content:
-            return content.split("```")[1].replace("json", "").strip()
+            inner = content.split("```")[1]
+            # Drop only the opening language tag (json, text, ...), never the word in the body.
+            return re.sub(r"^[ \t]*(?:json\b|[\w+-]*[ \t]*\n)", "", inner, count=1, flags=re.I).strip()
         return content
 
     async def generate_communication(self, resume: ResumeData, job: JobDescription, comm_type: str) -> str:
