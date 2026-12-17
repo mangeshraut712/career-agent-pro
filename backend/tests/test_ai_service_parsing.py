@@ -69,3 +69,32 @@ def test_a_role_before_a_bare_year_is_not_read_as_a_month(service):
 
 def test_experience_without_dates_is_empty(service):
     assert service._parse_experience("Acme Corp\n• did things for a long time") == []
+
+
+# --- education
+
+
+def test_education_keeps_the_degree_connector(service):
+    entries = service._parse_education(
+        "Drexel University\nMaster of Science in Computer Science 2023 GPA: 3.8\n"
+    )
+    assert entries == [{
+        "institution": "Drexel University",
+        "degree": "Master of Science in Computer Science",
+        "graduation_year": "2023",
+        "gpa": "3.8",
+    }]
+
+
+def test_education_reads_dotted_abbreviations_with_their_field(service):
+    entries = service._parse_education(
+        "Savitribai Phule Pune University\nB.E. in Computer Engineering, 2019\n"
+    )
+    assert entries[0]["institution"] == "Savitribai Phule Pune University"
+    assert entries[0]["degree"] == "B.E. in Computer Engineering"
+    assert entries[0]["graduation_year"] == "2019"
+
+
+def test_education_without_a_connector_reads_as_in(service):
+    entries = service._parse_education("Wharton School\nMBA Finance 2021")
+    assert entries[0]["degree"] == "MBA in Finance"

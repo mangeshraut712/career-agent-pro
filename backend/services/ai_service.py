@@ -609,16 +609,18 @@ Best regards,
                     degree_text = line + " " + lines[i + 1]
                 
                 degree_match = re.search(
-                    r"\b(Bachelor(?:'s)?|Master(?:'s)?|Ph\.?D\.?|B\.S\.?|M\.S\.?|B\.A\.?|M\.A\.?|B\.E\.?|M\.E\.?|B\.?Tech|M\.?Tech|MBA|Associate(?:'s)?)\b"
-                    r"(?:\s+(?:of|in)\s+)?([A-Za-z\s]{3,40})?",
+                    r"\b(Bachelor(?:'s)?|Master(?:'s)?|Ph\.?D\.?|B\.S\.?|M\.S\.?|B\.A\.?|M\.A\.?|B\.E\.?|M\.E\.?|B\.?Tech|M\.?Tech|MBA|Associate(?:'s)?)(?!\w)"
+                    r"(?:\s+(of|in)\s+)?([A-Za-z\s]{3,40})?",
                     degree_text, re.I
                 )
                 if degree_match:
                     degree_type = degree_match.group(1)
-                    field = degree_match.group(2).strip() if degree_match.group(2) else ""
+                    connector = (degree_match.group(2) or "in").lower()
+                    field = degree_match.group(3).strip() if degree_match.group(3) else ""
                     field = re.sub(r'\s*\d{4}.*$', '', field).strip()
                     if field and len(field) > 2:
-                        edu["degree"] = f"{degree_type} in {field}"
+                        # Keep "Master of Science ...": the connector is part of the name.
+                        edu["degree"] = f"{degree_type} {connector} {field}"
                     else:
                         edu["degree"] = degree_type
 
