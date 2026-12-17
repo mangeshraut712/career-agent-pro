@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Navbar } from "@/components/layout/Navbar";
 
@@ -93,8 +93,13 @@ describe("Navbar", () => {
     render(<Navbar />);
     await screen.findByRole("button", { name: /current: system/ });
 
+    // The button can render before the effect that subscribes to the media
+    // query has run. A change fired in that gap is still picked up when the
+    // subscription syncs, so wait for the class instead of asserting at once.
     changeSystemTheme(true);
-    expect(document.documentElement).toHaveClass("dark");
+    await waitFor(() =>
+      expect(document.documentElement).toHaveClass("dark"),
+    );
 
     changeSystemTheme(false);
     expect(document.documentElement).not.toHaveClass("dark");
