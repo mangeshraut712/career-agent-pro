@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Sparkles, Github, Linkedin, Twitter } from "lucide-react";
+import { Sparkles, Github } from "lucide-react";
 
 const footerLinks = {
   product: [
@@ -11,26 +11,19 @@ const footerLinks = {
     { label: "Jobs", href: "/jobs" },
     { label: "Resumes", href: "/resumes" },
   ],
-  resources: [
-    { label: "Documentation", href: "#" },
-    { label: "API Reference", href: "#" },
-    { label: "Changelog", href: "#" },
+  preparation: [
+    { label: "Job fit", href: "/fit-analysis" },
+    { label: "Bullet library", href: "/bullet-library" },
+    { label: "Interview practice", href: "/interview" },
   ],
-  company: [
-    { label: "About", href: "#" },
-    { label: "Blog", href: "#" },
-    { label: "Careers", href: "#" },
+  messages: [
+    { label: "Outreach", href: "/outreach" },
+    { label: "Message drafts", href: "/communication" },
   ],
 };
 
 const socialLinks = [
-  { icon: Github, href: "https://github.com/mangeshraut712", label: "GitHub" },
-  {
-    icon: Linkedin,
-    href: "https://linkedin.com/in/mangeshraut71298",
-    label: "LinkedIn",
-  },
-  { icon: Twitter, href: "#", label: "Twitter" },
+  { icon: Github, href: "https://github.com/mangeshraut712/career-agent-pro", label: "Project on GitHub" },
 ];
 
 export function Footer() {
@@ -49,14 +42,14 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-sm text-muted-foreground leading-relaxed max-w-xs mb-6">
-              Your AI-powered career platform. Optimize resumes, find matching
-              jobs, and land your dream role.
+              Track job applications, tailor a resume and prepare for interviews.
             </p>
             {/* Social Links */}
             <div className="flex gap-3">
               {socialLinks.map((social) => (
                 <motion.a
                   key={social.label}
+                  aria-label={social.label}
                   href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -88,9 +81,9 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold mb-4">Resources</h4>
+            <h4 className="text-sm font-semibold mb-4">Prepare</h4>
             <ul className="space-y-3">
-              {footerLinks.resources.map((link) => (
+              {footerLinks.preparation.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
@@ -104,9 +97,9 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold mb-4">Company</h4>
+            <h4 className="text-sm font-semibold mb-4">Messages</h4>
             <ul className="space-y-3">
-              {footerLinks.company.map((link) => (
+              {footerLinks.messages.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
@@ -125,26 +118,9 @@ export function Footer() {
           <p className="text-sm text-muted-foreground" suppressHydrationWarning>
             © {new Date().getFullYear()} CareerAgentPro. All rights reserved.
           </p>
-          <div className="flex gap-6">
-            <Link
-              href="#"
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Privacy
-            </Link>
-            <Link
-              href="#"
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Terms
-            </Link>
-            <Link
-              href="#"
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Cookies
-            </Link>
-          </div>
+          <a className="text-sm underline underline-offset-4" href="https://github.com/mangeshraut712/career-agent-pro#readme">
+            Project documentation
+          </a>
         </div>
       </div>
     </footer>

@@ -554,3 +554,18 @@ main .rounded-3xl, main .rounded-2xl, nav .rounded-2xl { border-radius: 8px; }
 main .shadow-xl, main .shadow-lg, nav .shadow-xl {
   box-shadow: 0 3px 10px rgb(24 36 56 / 6%);
 }
+
+/* Keep the workspace heading and action colors consistent across tools. */
+main h1 .bg-clip-text, main h1.bg-clip-text {
+  background-image: none;
+  color: var(--primary);
+  -webkit-text-fill-color: currentColor;
+}
+main button[class*="from-"][class*="to-"]:not(:disabled) {
+  background-image: none;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+footer li a { display: inline-flex; align-items: center; min-height: 32px; }
+footer a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+@media (max-width: 640px) { footer li a { min-height: 44px; } }
