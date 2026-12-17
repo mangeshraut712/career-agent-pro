@@ -1,4 +1,4 @@
-# 🚀 CareerAgentPro
+# CareerAgentPro
 
 <div align="center">
 
@@ -10,13 +10,17 @@
 [![Python](https://img.shields.io/badge/Python-3.12-blue?style=for-the-badge&logo=python)](https://www.python.org/)
 [![LangChain](https://img.shields.io/badge/LangChain-0.3-green?style=for-the-badge)](https://langchain.com/)
 
-### Your AI-Powered Career Co-Pilot
+Compare job descriptions, tailor a résumé and prepare for interviews.
 
 _Automate job search, optimize resumes with AI, and land your dream role_
 
 [🌐 Live Demo](https://mangeshraut712.github.io/career-agent-pro/) · [📖 Documentation](#-features) · [🚀 Quick Start](#-quick-start) · [💡 Examples](#-examples)
 
 </div>
+
+Use the sample résumé for a first comparison. Check suggested edits against your actual work before exporting an application.
+
+[Sample résumé](sample_resume.txt) · [Web client](frontend) · [Service code](backend)
 
 ## Screenshots
 
