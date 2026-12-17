@@ -144,8 +144,7 @@ export default function DashboardPage() {
       label: "Analyze Job",
       desc: "Start new analysis",
       stat: `${trackedJobs.length}`,
-      statLabel: "Analyzed",
-      gradient: "from-blue-500 to-cyan-400",
+      statLabel: "Tracked",
       highlight: true,
     },
     {
@@ -154,8 +153,7 @@ export default function DashboardPage() {
       label: "Resume Studio",
       desc: "Optimize your CV",
       stat: `${trackedJobs.filter((j) => j.status !== "analyzing").length}`,
-      statLabel: "Optimized",
-      gradient: "from-purple-500 to-pink-400",
+      statLabel: "Processed",
     },
     {
       href: "/communication",
@@ -164,16 +162,14 @@ export default function DashboardPage() {
       desc: "Draft outreach",
       stat: "AI",
       statLabel: "Assistant",
-      gradient: "from-green-500 to-emerald-400",
     },
     {
       href: "/profile",
       icon: Target,
       label: "My Profile",
-      desc: "Career identity",
+      desc: "Update experience",
       stat: `${profileComplete}%`,
       statLabel: "Complete",
-      gradient: "from-orange-500 to-red-400",
     },
   ];
 
@@ -212,7 +208,7 @@ export default function DashboardPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.2 }}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-12"
+          className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-12"
         >
           {mergedActions.map((action, index) => (
             <Link key={index} href={action.href}>
@@ -222,28 +218,18 @@ export default function DashboardPage() {
                 className="h-full"
               >
                 <AppleCard
-                  className={`group relative h-full cursor-pointer overflow-hidden transition-all duration-300 ${
-                    action.highlight
-                      ? "border-primary/30 shadow-xl shadow-primary/10 bg-gradient-to-br from-primary/5 to-transparent"
-                      : "border-border/40 hover:border-primary/20"
-                  }`}
+                  noPadding
+                  className={`group h-full border transition-colors hover:border-primary ${action.highlight ? "border-primary/40" : "border-border"}`}
                 >
-                  {/* Gradient overlay on hover */}
-                  <div
-                    className={`absolute inset-0 bg-gradient-to-br ${action.gradient} opacity-0 group-hover:opacity-[0.05] transition-opacity`}
-                  />
-
-                  <div className="p-5 flex flex-col h-full relative z-10">
-                    <div className="flex justify-between items-start mb-4">
-                      <div
-                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${action.gradient} flex items-center justify-center shadow-md group-hover:scale-110 group-hover:rotate-3 transition-transform`}
-                      >
+                  <div className="p-4 sm:p-5 flex flex-col h-full">
+                    <div className="flex flex-wrap justify-between items-start gap-2 mb-4">
+                      <div className="w-10 h-10 rounded-md bg-primary flex items-center justify-center">
                         <action.icon className="w-6 h-6 text-white" />
                       </div>
                       {action.stat && (
                         <div className="text-right">
                           <div
-                            className={`text-xl font-bold bg-gradient-to-br ${action.gradient} bg-clip-text text-transparent`}
+                            className="text-xl font-bold text-primary"
                           >
                             {action.stat}
                           </div>
