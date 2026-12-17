@@ -674,12 +674,12 @@ Best regards,
                 i += 1
                 continue
             
-            date_match = re.search(r'([A-Z][a-z]{2,8}\s*\d{4})\s*[–-]\s*([A-Z][a-z]{2,8}\s*\d{4})', lines[i])
+            date_match = re.search(rf'({MONTH_YEAR})\s*[–-]\s*({MONTH_YEAR}|Present|Current)', lines[i], re.I)
             if date_match or '(' in lines[i]:
                 proj = {"name": "", "description": "", "technologies": []}
                 
                 name = re.sub(r'\([^)]+\)', '', lines[i])
-                name = re.sub(r'[A-Z][a-z]{2,8}\s*\d{4}.*$', '', name)
+                name = re.sub(rf'\s*(?:{MONTH_YEAR}|(?:19|20)\d{{2}})\b.*$', '', name, flags=re.I)
                 proj["name"] = name.strip()
                 
                 bullets = []
