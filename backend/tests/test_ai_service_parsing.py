@@ -98,3 +98,20 @@ def test_education_reads_dotted_abbreviations_with_their_field(service):
 def test_education_without_a_connector_reads_as_in(service):
     entries = service._parse_education("Wharton School\nMBA Finance 2021")
     assert entries[0]["degree"] == "MBA in Finance"
+
+
+# --- skills
+
+
+def test_skills_split_on_separators_dedupe_and_drop_parentheticals(service):
+    text = "Languages: Python, TypeScript (advanced)\nTools: Docker | Kubernetes • Python"
+    assert service._parse_skills(text) == ["Python", "TypeScript", "Docker", "Kubernetes"]
+
+
+def test_short_skill_names_are_kept(service):
+    assert service._parse_skills("Languages: Go, C, R, Qt\n- , / ,") == ["Go", "C", "R", "Qt"]
+
+
+def test_skills_are_capped_at_25(service):
+    text = ", ".join(f"Skill{i}" for i in range(40))
+    assert len(service._parse_skills(text)) == 25

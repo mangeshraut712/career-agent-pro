@@ -656,7 +656,9 @@ Best regards,
             for part in parts:
                 skill = part.strip()
                 skill = re.sub(r'\([^)]+\)', '', skill).strip()
-                if skill and 2 < len(skill) < 40:
+                # Short names like Go, C, R and Qt are real skills; skip only
+                # fragments with no letters or digits.
+                if 0 < len(skill) < 40 and re.search(r'[A-Za-z0-9]', skill):
                     skills.append(skill)
         
         return list(dict.fromkeys(skills))[:25]
