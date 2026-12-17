@@ -278,9 +278,9 @@ export default function DashboardPage() {
           ))}
         </motion.div>
 
-        <div className="grid lg:grid-cols-3 gap-6 sm:gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
           {/* Main Content - Tracked Jobs */}
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -295,7 +295,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Sidebar */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {/* AI Tips */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -348,7 +348,7 @@ export default function DashboardPage() {
               transition={{ duration: 0.5, delay: 0.5 }}
             >
               <AppleCard className="p-6 border-border/40">
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-wrap gap-2 items-center justify-between mb-6">
                   <h2 className="font-semibold text-lg flex items-center gap-2">
                     <Award className="w-5 h-5 text-primary" />
                     Profile Strength
