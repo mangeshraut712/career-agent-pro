@@ -459,3 +459,7 @@ Thank you for contributing to CareerAgentPro! 🎉
 ---
 
 **Happy Coding!** 🚀
+
+## Documentation map
+
+See [REPOSITORY_GUIDE.md](REPOSITORY_GUIDE.md) for project references and documentation maintenance rules.

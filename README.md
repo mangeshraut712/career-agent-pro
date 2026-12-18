@@ -938,3 +938,5 @@ flowchart LR
 _Main application path from user interface through backend services._
 
 <!-- codex:project-diagram:end -->
+
+[Repository guide](REPOSITORY_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md)
