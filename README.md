@@ -879,7 +879,6 @@ Need help? Here's how to get support:
 
 - 📖 **Documentation**: Read this README thoroughly
 - 🐛 **Issues**: [Open an issue](https://github.com/mangeshraut712/career-agent-pro/issues)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/mangeshraut712/career-agent-pro/discussions)
 - 🌐 **Live Demo**: [mangeshraut712.github.io/career-agent-pro](https://mangeshraut712.github.io/career-agent-pro/)
 
 ---
