@@ -133,3 +133,30 @@ def test_project_names_keep_words_before_a_year(service):
     assert [p["name"] for p in projects] == ["Resume Parser", "Chat Builder"]
     assert projects[0]["description"] == "Parsed 10k resumes"
     assert projects[1]["description"] == "Shipped streaming API"
+
+
+@pytest.mark.parametrize("heading, expected", [
+    ("2048 Game (JavaScript)", "2048 Game"),
+    ("World 2024 Cup (Go)", "World 2024 Cup"),
+    ("Marching 2024 Challenge (C)", "Marching 2024 Challenge"),
+    ("Chat Builder Jan 2024 - Present", "Chat Builder"),
+    ("Resume Parser (Python) 2023", "Resume Parser"),
+    ("Widget (C) 2021 – 2022", "Widget"),
+    ("Widget (C) 2021 - Present", "Widget"),
+    ("Widget Sept. 2021 – October 2022", "Widget"),
+    ("Project 2048 (C) 2023", "Project 2048"),
+])
+def test_project_dates_preserve_title_numbers(service, heading, expected):
+    projects = service._parse_projects(heading + "\n• Implemented a demo")
+    assert [project["name"] for project in projects] == [expected]
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Skills: 2020, 5, Python", ["Python"]),
+    ("日本語, हिन्दी", ["日本語", "हिन्दी"]),
+    ("Go|C|R|Qt|C++|3D", ["Go", "C", "R", "Qt", "C++", "3D"]),
+    ("C,C,---", ["C"]),
+    ("a" * 40, []),
+])
+def test_skill_tokens_require_letters(service, text, expected):
+    assert service._parse_skills(text) == expected

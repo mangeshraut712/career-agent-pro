@@ -9,7 +9,7 @@ Usage:
   GET /api/stream/cover-letter?job_description=...&resume_data=...
   GET /api/stream/chat?message=...&context=...
 
-A missing AI configuration returns JSON HTTP 503 before a stream starts.
+Missing SSE support or AI configuration returns JSON HTTP 503 before a stream starts.
 Configured endpoints return text/event-stream with:
   - data: partial response chunks
   - event: status updates (started, thinking, done)
@@ -35,6 +35,8 @@ router = APIRouter(prefix="/api/stream", tags=["streaming"])
 
 def _get_api_key() -> str:
     """Validate availability before an SSE response commits its headers."""
+    if EventSourceResponse is None:
+        raise HTTPException(status_code=503, detail="Streaming requires sse-starlette")
     api_key = os.getenv("OPENROUTER_API_KEY", "")
     if not api_key:
         raise HTTPException(status_code=503, detail="AI service not configured")

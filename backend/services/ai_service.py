@@ -656,15 +656,20 @@ Best regards,
             for part in parts:
                 skill = part.strip()
                 skill = re.sub(r'\([^)]+\)', '', skill).strip()
-                # Short names like Go, C, R and Qt are real skills; skip only
-                # fragments with no letters or digits.
-                if 0 < len(skill) < 40 and re.search(r'[A-Za-z0-9]', skill):
+                # Short names like Go, C, R and Qt are real skills; require a
+                # letter in any script to exclude punctuation and numbers.
+                if 0 < len(skill) < 40 and any(ch.isalpha() for ch in skill):
                     skills.append(skill)
         
         return list(dict.fromkeys(skills))[:25]
 
     def _parse_projects(self, text: str) -> List[Dict[str, str]]:
         """Parse projects from projects section."""
+        month_year = (
+            r'\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|'
+            r'Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
+            r'\.?\s*\d{4}\b'
+        )
         projects = []
         lines = [l.strip() for l in text.split('\n') if l.strip()]
         
@@ -674,12 +679,16 @@ Best regards,
                 i += 1
                 continue
             
-            date_match = re.search(rf'({MONTH_YEAR})\s*[–-]\s*({MONTH_YEAR}|Present|Current)', lines[i], re.I)
+            date_match = re.search(rf'({month_year})\s*[–-]\s*({month_year}|Present|Current)', lines[i], re.I)
             if date_match or '(' in lines[i]:
                 proj = {"name": "", "description": "", "technologies": []}
                 
                 name = re.sub(r'\([^)]+\)', '', lines[i])
-                name = re.sub(rf'\s*(?:{MONTH_YEAR}|(?:19|20)\d{{2}})\b.*$', '', name, flags=re.I)
+                year = r'(?:19|20)\d{2}'
+                name = re.sub(
+                    rf'(?:{month_year}.*|\s+{year}(?:\s*[–-]\s*(?:{year}|Present|Current))?\s*)$',
+                    '', name, flags=re.I,
+                )
                 proj["name"] = name.strip()
                 
                 bullets = []
