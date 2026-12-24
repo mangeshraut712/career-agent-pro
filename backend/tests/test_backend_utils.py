@@ -78,3 +78,16 @@ def test_truncate_text_boundaries(limit: int, suffix: str, expected: str) -> Non
 def test_truncate_text_rejects_negative_limit() -> None:
     with pytest.raises(ValueError, match="non-negative"):
         truncate_text("abcdef", -1)
+
+
+def test_domain_requires_an_actual_host() -> None:
+    for value in ["https://:8080", "https://[invalid"]:
+        assert extract_domain(value) is None
+        assert not validate_url(value)
+
+
+def test_filename_controls_and_reserved_device_names() -> None:
+    assert sanitize_filename("re\nsu\x7fme.pdf") == "resume.pdf"
+    assert sanitize_filename("CON.txt") == "_CON.txt"
+    assert sanitize_filename("lpt3") == "_lpt3"
+    assert sanitize_filename("concert.txt") == "concert.txt"

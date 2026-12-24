@@ -160,3 +160,20 @@ def test_project_dates_preserve_title_numbers(service, heading, expected):
 ])
 def test_skill_tokens_require_letters(service, text, expected):
     assert service._parse_skills(text) == expected
+
+
+def test_fences_preserve_opening_prose(service):
+    for body in ("JSON is the format", "Hello\nDear hiring manager", "json-ld matters"):
+        assert service._strip_fences(FENCE + body + FENCE) == body
+
+
+def test_period_after_job_title_is_not_a_month(service):
+    entry = service._parse_experience("Acme\nMarketing. 2020 - 2022")[0]
+    assert entry["role"] == "Marketing."
+    assert entry["duration"] == "2020 - 2022"
+
+
+@pytest.mark.parametrize("suffix", ["GPA 3.8", "Expected 2025", "Graduated 2020"])
+def test_degree_does_not_include_status_or_gpa(service, suffix):
+    entry = service._parse_education("Example University\nB.S. " + suffix)[0]
+    assert entry["degree"] == "B.S."

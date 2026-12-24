@@ -15,7 +15,11 @@ logger = logging.getLogger(__name__)
 
 # A month name (or abbreviation) and year, e.g. "Jan 2020", "Sept. 2019".
 # Matching any capitalised word here read "Engineer 2017" as a start date.
-MONTH_YEAR = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}'
+MONTH_YEAR = (
+    r'\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|'
+    r'Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
+    r'\.?\s*\d{4}\b'
+)
 
 
 class AIService:
@@ -478,7 +482,7 @@ Return ONLY the letter with blank lines between paragraphs.
         if "```" in content:
             inner = content.split("```")[1]
             # Drop only the opening language tag (json, text, ...), never the word in the body.
-            return re.sub(r"^[ \t]*(?:json\b|[\w+-]*[ \t]*\n)", "", inner, count=1, flags=re.I).strip()
+            return re.sub(r"^[ \t]*(?:(?:json|text|plaintext|markdown|md|html|yaml|xml)[ \t]*\r?\n|json[ \t]*(?=[{\[]))", "", inner, count=1, flags=re.I).strip()
         return content
 
     async def generate_communication(self, resume: ResumeData, job: JobDescription, comm_type: str) -> str:
@@ -618,6 +622,7 @@ Best regards,
                     connector = (degree_match.group(2) or "in").lower()
                     field = degree_match.group(3).strip() if degree_match.group(3) else ""
                     field = re.sub(r'\s*\d{4}.*$', '', field).strip()
+                    field = re.split(r'\b(?:GPA|CGPA|expected|graduated|graduation|completed)\b', field, flags=re.I)[0].strip()
                     if field and len(field) > 2:
                         # Keep "Master of Science ...": the connector is part of the name.
                         edu["degree"] = f"{degree_type} {connector} {field}"
@@ -665,11 +670,6 @@ Best regards,
 
     def _parse_projects(self, text: str) -> List[Dict[str, str]]:
         """Parse projects from projects section."""
-        month_year = (
-            r'\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|'
-            r'Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
-            r'\.?\s*\d{4}\b'
-        )
         projects = []
         lines = [l.strip() for l in text.split('\n') if l.strip()]
         
@@ -679,14 +679,14 @@ Best regards,
                 i += 1
                 continue
             
-            date_match = re.search(rf'({month_year})\s*[–-]\s*({month_year}|Present|Current)', lines[i], re.I)
+            date_match = re.search(rf'({MONTH_YEAR})\s*[–-]\s*({MONTH_YEAR}|Present|Current)', lines[i], re.I)
             if date_match or '(' in lines[i]:
                 proj = {"name": "", "description": "", "technologies": []}
                 
                 name = re.sub(r'\([^)]+\)', '', lines[i])
                 year = r'(?:19|20)\d{2}'
                 name = re.sub(
-                    rf'(?:{month_year}.*|\s+{year}(?:\s*[–-]\s*(?:{year}|Present|Current))?\s*)$',
+                    rf'(?:{MONTH_YEAR}.*|\s+{year}(?:\s*[–-]\s*(?:{year}|Present|Current))?\s*)$',
                     '', name, flags=re.I,
                 )
                 proj["name"] = name.strip()
