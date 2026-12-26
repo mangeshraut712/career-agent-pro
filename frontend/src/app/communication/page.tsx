@@ -1,7 +1,7 @@
 "use client";
 
 import { FADE_IN } from "@/lib/animations";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Mail,
@@ -27,6 +27,7 @@ import axios from "axios";
 import API_URL from "@/lib/api";
 import Link from "next/link";
 
+import { useDraftCopy } from "@/hooks/useDraftCopy";
 import { useAppData } from "@/hooks/useAppData";
 
 type MessageType = "cover_letter" | "email" | "linkedin" | "follow_up";
@@ -77,9 +78,12 @@ export default function CommunicationPage() {
   const { toast } = useToast();
   const [messageType, setMessageType] = useState<MessageType>("cover_letter");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [generatedContent, setGeneratedContent] = useState("");
+  const { copy, copied, resetCopy } = useDraftCopy(generatedContent);
   const { currentJob, profile } = useAppData();
+
+  const generation = useRef<AbortController | null>(null);
+  useEffect(() => () => generation.current?.abort(), []);
 
   const generateMessage = async () => {
     if (!currentJob) {
@@ -87,6 +91,10 @@ export default function CommunicationPage() {
       return;
     }
 
+    generation.current?.abort();
+    const request = new AbortController();
+    generation.current = request;
+    resetCopy();
     setIsGenerating(true);
     try {
       const resumePayload = {
@@ -107,11 +115,16 @@ export default function CommunicationPage() {
       };
 
       if (messageType === "cover_letter") {
-        const response = await axios.post(`${API_URL}/generate-cover-letter`, {
-          resume_data: resumePayload,
-          job_description: jobPayload,
-          template_type: "apply_pilot",
-        });
+        const response = await axios.post(
+          `${API_URL}/generate-cover-letter`,
+          {
+            resume_data: resumePayload,
+            job_description: jobPayload,
+            template_type: "apply_pilot",
+          },
+          { signal: request.signal },
+        );
+        if (request.signal.aborted) return;
         setGeneratedContent(
           response.data.content || "Generating localized narrative...",
         );
@@ -122,15 +135,21 @@ export default function CommunicationPage() {
           linkedin: "linkedin_message",
           follow_up: "follow_up",
         };
-        const response = await axios.post(`${API_URL}/generate-communication`, {
-          resume_data: resumePayload,
-          job_description: jobPayload,
-          type: typeMap[messageType],
-        });
+        const response = await axios.post(
+          `${API_URL}/generate-communication`,
+          {
+            resume_data: resumePayload,
+            job_description: jobPayload,
+            type: typeMap[messageType],
+          },
+          { signal: request.signal },
+        );
+        if (request.signal.aborted) return;
         setGeneratedContent(response.data.content);
       }
       toast("Protocol Generated.", "success");
     } catch (error: unknown) {
+      if (request.signal.aborted) return;
       console.error("Generation error:", error);
       // Use fallback templates when AI fails
       const name = profile?.name || "Your Name";
@@ -179,15 +198,11 @@ ${name}`,
         "info",
       );
     } finally {
-      setIsGenerating(false);
+      if (generation.current === request) {
+        generation.current = null;
+        setIsGenerating(false);
+      }
     }
-  };
-
-  const copyToClipboard = async () => {
-    await navigator.clipboard.writeText(generatedContent);
-    setCopied(true);
-    toast("Copied to Clipboard!", "success");
-    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -207,7 +222,8 @@ ${name}`,
             Message <span className="text-purple-500">drafts</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            Choose a job and a message type. Check the details before sending your draft.
+            Choose a job and a message type. Check the details before sending
+            your draft.
           </p>
         </motion.div>
 
@@ -232,6 +248,11 @@ ${name}`,
                         whileHover={{ x: 6, scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
                         onClick={() => {
+                          if (isActive) return;
+                          generation.current?.abort();
+                          generation.current = null;
+                          setIsGenerating(false);
+                          resetCopy();
                           setMessageType(type);
                           setGeneratedContent("");
                         }}
@@ -339,11 +360,11 @@ ${name}`,
                     </div>
                   </div>
 
-                  {generatedContent && (
+                  {generatedContent && !isGenerating && (
                     <div className="flex gap-3">
                       <AppleButton
                         variant="secondary"
-                        onClick={copyToClipboard}
+                        onClick={copy}
                         size="sm"
                         className="font-bold border-border/40 backdrop-blur-sm"
                       >
@@ -352,7 +373,7 @@ ${name}`,
                         ) : (
                           <Copy size={16} />
                         )}
-                        {copied ? "Synchronized" : "Copy Source"}
+                        {copied ? "Copied" : "Copy Source"}
                       </AppleButton>
                       <AppleButton
                         variant="secondary"
@@ -367,7 +388,7 @@ ${name}`,
 
                 {/* Main Editor Area */}
                 <div className="flex-1 relative p-10 overflow-auto">
-                  <AnimatePresence mode="wait">
+                  <AnimatePresence>
                     {isGenerating ? (
                       <motion.div
                         key="thinking"
@@ -447,7 +468,7 @@ ${name}`,
                 </div>
 
                 {/* Status Bar */}
-                {generatedContent && (
+                {generatedContent && !isGenerating && (
                   <div className="px-8 py-5 border-t border-border/20 bg-secondary/5 flex items-center justify-between">
                     <div className="flex items-center gap-6">
                       <div className="flex items-center gap-2">
