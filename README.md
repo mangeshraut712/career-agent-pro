@@ -316,14 +316,18 @@ Response:
 
 ### Resume Parsing
 
-Both `/parse-resume` and `/parse-resume-stream` can recover contact details, skills
-and projects locally when the AI provider is unavailable, returns an error or
-sends a blank or malformed profile.
+Both `/parse-resume` and `/parse-resume-stream` can recover contact details and
+labelled sections locally when the AI provider is unavailable or returns an
+unusable profile. Missing or malformed skills, projects, experience, education
+and certifications can be recovered individually. Explicit empty lists are
+preserved in an otherwise usable profile.
 
 Use explicit headings such as `Technical Skills:` and `Selected Projects`.
 Separate skills with commas, vertical bars or bullets. Include a parenthesized
 technology or a month and year range in each project heading. Keep its bullets
-together. An unrecognized heading ends the previous project's bullet list.
+together. A standalone title such as `Managed Services Portal` between bullet
+lists can also start a new project. Use separate headings for `Experience`,
+`Education` and `Certifications`, with one certification per line.
 
 ```bash
 POST /parse-resume

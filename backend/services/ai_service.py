@@ -712,6 +712,8 @@ Best regards,
             bullet = line.startswith(markers)
             name = re.sub(r'\([^)]+\)', '', line).strip()
             matches = list(date.finditer(name))
+            if not bullet and not matches and '(' not in line and self._project_metadata(line, tools):
+                continue
             # A separate dates/stack row belongs to the preceding heading.
             # A date-first subtitle such as "| Benchmark" is still a title.
             if not bullet and matches and matches[0].start() == 0 and '(' not in line:
@@ -759,6 +761,16 @@ Best regards,
                 if before and self._project_metadata(name[last.end():], tools):
                     title = before
 
+            # Use the list structure to distinguish a new plain title after
+            # a completed bullet list from an introductory action sentence.
+            action, _, obj = line.partition(' ')
+            starts_action = action.casefold() in actions
+            if not bullet and not matches and not heading and i + 1 < len(lines) and lines[i + 1].startswith(markers):
+                between_lists = i == 0 or lines[i - 1].startswith(markers)
+                title_words = all(word[0].isupper() or word in {"of", "and", "for", "the"} for word in line.split())
+                if title_words and not line.endswith(('.', '!', '?')) and ':' not in line:
+                    heading = not starts_action or (between_lists and obj.casefold() not in tools)
+
             if not bullet and heading and title:
                 projects.append({"name": title, "description": "", "technologies": []})
                 descriptions = []
@@ -767,10 +779,7 @@ Best regards,
                 # Keep explicit prose, but stop at an unknown heading.
                 continuation = line[0].islower() and not bullet and not span
                 detail = re.match(r'(?:summary|objective|profile):', line, re.I)
-                action, _, remainder = line.partition(' ')
-                # "Managed Services Portal" is a plausible new heading.
-                action_sentence = action.casefold() in actions and any(word.islower() for word in remainder.split())
-                sentence = line.endswith(('.', '!', '?')) or action_sentence
+                sentence = line.endswith(('.', '!', '?')) or starts_action
                 if continuation and descriptions:
                     descriptions[-1] += " " + line
                 elif len(descriptions) >= 3 or not (bullet or span or detail or sentence or continuation):
@@ -783,8 +792,12 @@ Best regards,
         return projects
 
     def _offline_resume_sections(self, text: str) -> Dict[str, list]:
-        """Restrict local parsing to explicitly labelled skills and projects."""
-        sections = {"skills": [], "projects": []}
+        """Keep local recovery within explicitly labelled sections."""
+        sections = {key: [] for key in ("skills", "projects", "experience", "education", "certifications")}
+        work_labels = {
+            "experience", "professional experience", "work experience", "relevant experience",
+            "volunteer experience", "professional background", "employment", "work history", "employment history",
+        }
         # Standalone labels always end a section. Inline labels can also be
         # skill groups ("Languages: Go") or project names ("Portfolio: Map").
         standalone = {
@@ -795,9 +808,7 @@ Best regards,
         boundaries = {
             "summary", "objective", "profile", "professional summary", "contact", "contact information", "contact details",
             "contact info", "personal details", "email", "phone", "linkedin", "website",
-            "location", "address", "experience", "professional experience", "work experience",
-            "relevant experience", "volunteer experience", "professional background",
-            "employment", "work history", "employment history", "education", "certifications",
+            "location", "address", *work_labels, "education", "certifications",
             "internships", "references", "additional information",
         }
         active = None
@@ -812,17 +823,23 @@ Best regards,
                 active = "skills"
             elif label in {"projects", "selected projects", "personal projects", "academic projects"}:
                 active = "projects"
+            elif label in work_labels:
+                active = "experience"
+            elif label in {"education", "certifications"}:
+                active = label
             elif active == "projects" and label in {"summary", "objective", "profile"} and content.strip():
-                # An inline detail before the project's bullets is different
-                # from a new resume section after the last accomplishment.
-                markers = ("•", "○", "-")
+                # A labelled project can stand alone. A project note must
+                # lead into a bullet or another heading, not a new section.
                 following = lines[index + 1] if index + 1 < len(lines) else ""
-                previous = sections["projects"][-1] if sections["projects"] else ""
-                heading = "(" in content or re.search(MONTH_YEAR, content, re.I)
-                after_title = previous and not previous.startswith(markers) and (
-                    "(" in previous or re.search(MONTH_YEAR, previous, re.I)
+                next_label = re.split(r":| \| ", following, maxsplit=1)[0].strip().casefold()
+                labelled_title = "(" in content or re.search(MONTH_YEAR, content, re.I)
+                next_project = "(" in following or re.search(MONTH_YEAR, following, re.I)
+                note = (
+                    sections["projects"] and not sections["projects"][-1].startswith(("•", "○", "-"))
+                    and next_label not in boundaries
+                    and (following.startswith(("•", "○", "-")) or next_project)
                 )
-                if (heading and following.startswith(markers)) or after_title:
+                if labelled_title or note:
                     content = line
                 else:
                     active = None
@@ -847,6 +864,9 @@ Best regards,
         return {
             "skills": skills,
             "projects": self._parse_projects("\n".join(sections["projects"]), skills),
+            "experience": self._parse_experience("\n".join(sections["experience"])),
+            "education": self._parse_education("\n".join(sections["education"])),
+            "certifications": [line.lstrip("•○*- ") for line in sections["certifications"] if line.lstrip("•○*- ")],
         }
 
     def _resume_fields(self, data: Any, text: str) -> Dict[str, Any]:
@@ -899,7 +919,8 @@ Best regards,
             raise ValueError("No usable resume data")
         # Preserve explicit empty lists. A missing section or one whose
         # entries were all invalid can still be recovered from the upload.
-        missing = [key for key in ("skills", "projects") if not fields.get(key) and data.get(key) != []]
+        recoverable = ("skills", "projects", "experience", "education", "certifications")
+        missing = [key for key in recoverable if not fields.get(key) and data.get(key) != []]
         if missing:
             local = self._offline_resume_sections(text)
             for key in missing:

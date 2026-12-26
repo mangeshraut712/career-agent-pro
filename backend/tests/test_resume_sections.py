@@ -415,3 +415,63 @@ def test_project_note_before_next_heading_preserves_both_projects(monkeypatch):
     assert [(p["name"], p["description"]) for p in data["projects"]] == [
         ("Map", "Summary: Route planning"), ("Atlas", "Forecast"),
     ]
+
+
+@pytest.mark.parametrize("next_section", ["Experience", "Education: Example School", "Certifications", ""])
+def test_summary_after_title_without_bullets_is_not_a_project_note(monkeypatch, next_section):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    text = f"Alex Example\nProjects\nMap (Go)\nSummary: Seeking a role\n{next_section}"
+    data = upload("/parse-resume", text)
+    assert [(p["name"], p["description"]) for p in data["projects"]] == [("Map", "")]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_recover_malformed_history_from_labeled_sections(monkeypatch, endpoint):
+    payload = json.dumps({
+        "summary": "Mapping", "skills": ["R"], "experience": "wrong type",
+        "education": {"degree": "bad"}, "certifications": [None],
+    })
+
+    async def completion(*args, **kwargs):
+        return payload
+
+    async def stream(*args, **kwargs):
+        yield payload
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", completion)
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    data = upload(endpoint, """Alex Example
+Skills: Go
+Experience
+Example Labs
+Engineer Jan 2020 - Present
+• Built a route planning dashboard
+Education
+Example University
+Master of Science in Geography 2019
+Certifications
+• GIS Certificate
+References
+Available on request""")
+    assert data["summary"] == "Mapping"
+    assert data["skills"] == ["R"]
+    assert data["experience"][0]["role"] == "Engineer"
+    assert data["education"][0]["institution"] == "Example University"
+    assert data["certifications"] == ["GIS Certificate"]
+
+
+@pytest.mark.parametrize("middle", ["Remote", "2024", "Boston, MA", "Stack: Go", "Built a map"])
+def test_project_detail_after_metadata_keeps_subsequent_projects(monkeypatch, middle):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    text = f"Alex Example\nProjects\nMap (Go)\n{middle}\nSummary: Route planning\n• Added routes\nAtlas (R)"
+    data = upload("/parse-resume", text)
+    assert [p["name"] for p in data["projects"]] == ["Map", "Atlas"]
+    assert data["projects"][0]["description"].endswith("Summary: Route planning | Added routes")
+
+
+@pytest.mark.parametrize("tail", ["", "\nRemote", "\n2024", "\nBuilt a map\nAtlas (R)"])
+def test_labelled_project_title_needs_no_bullet(monkeypatch, tail):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    data = upload("/parse-resume", f"Alex Example\nProjects\nProfile: Career Map (Go){tail}")
+    assert data["projects"][0]["name"] == "Profile: Career Map"

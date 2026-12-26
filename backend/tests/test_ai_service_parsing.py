@@ -341,7 +341,7 @@ def test_unknown_heading_breaks_project_bullet_ownership(service):
     text = "First (Go)\n• Built the first map\nSecond Project\n• Built a different map\nThird (R)\n• Forecast"
     projects = service._parse_projects(text)
     assert [(p["name"], p["description"]) for p in projects] == [
-        ("First", "Built the first map"), ("Third", "Forecast"),
+        ("First", "Built the first map"), ("Second Project", "Built a different map"), ("Third", "Forecast"),
     ]
 
 
@@ -388,5 +388,13 @@ def test_action_led_title_does_not_move_bullets_into_previous_project(service, h
     text = f"First (Go)\n• First result\n{heading}\n• Other result\nLast (R)\n• Final result"
     projects = service._parse_projects(text)
     assert [(p["name"], p["description"]) for p in projects] == [
-        ("First", "First result"), ("Last", "Final result"),
+        ("First", "First result"), (heading, "Other result"), ("Last", "Final result"),
+    ]
+
+
+@pytest.mark.parametrize("sentence", ["Used AWS", "Built REST APIs", "Integrated Google Cloud"])
+def test_capitalized_object_stays_in_open_project(service, sentence):
+    projects = service._parse_projects(f"Map (Go)\n{sentence}\n• Added routes")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("Map", f"{sentence} | Added routes"),
     ]
