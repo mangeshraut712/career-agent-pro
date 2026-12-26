@@ -655,9 +655,13 @@ Best regards,
             if not line:
                 continue
             
+            # Remove compound category labels before splitting their commas.
+            # Preserve real skills in "Go, Tools: Docker".
+            category = r'(?:languages|frameworks|libraries|tools|platforms|databases|technologies)'
+            line = re.sub(rf'(?<!\w){category}(?:\s*,\s*{category})+\s*:', '', line, flags=re.I)
             # A list may contain more than one labelled group on the same line.
             for part in re.split(r'[,|•]', line):
-                skill = part.split(':', 1)[-1].strip()
+                skill = part.split(':', 1)[-1].strip().lstrip('-○• ').strip()
                 skill = re.sub(r'\([^)]+\)', '', skill).strip()
                 # Short names like Go, C, R and Qt are real skills; require a
                 # letter in any script to exclude punctuation and numbers.
@@ -703,11 +707,16 @@ Best regards,
         markers = ('○', '•', '-')
         actions = {verb.casefold() for group in BulletFramework.ACTION_VERBS.values() for verb in group}
         actions.update({'used', 'compared', 'tracked', 'measured', 'studied'})
-        descriptions = []
+        descriptions = None
         for i, line in enumerate(lines):
             bullet = line.startswith(markers)
             name = re.sub(r'\([^)]+\)', '', line).strip()
             matches = list(date.finditer(name))
+            # A separate dates/stack row belongs to the preceding heading.
+            # A date-first subtitle such as "| Benchmark" is still a title.
+            if not bullet and matches and matches[0].start() == 0 and '(' not in line:
+                if self._project_metadata(name[matches[0].end():], tools):
+                    continue
             # A tool version or an edition year can follow a complete date
             # range. Keep the range available even when it isn't the last date.
             span = next((m for m in reversed(matches) if m['range'] and not m['start'].isdigit()), None)
@@ -728,7 +737,8 @@ Best regards,
                     # opening action, a subject followed by a finite verb
                     # at the date boundary, or a clause after the dates.
                     subject, _, verb = before.rpartition(' ')
-                    starts_action = before.partition(' ')[0].casefold() in actions
+                    action, _, obj = before.partition(' ')
+                    starts_action = action.casefold() in actions and (not obj or obj[0].islower())
                     finite = verb in actions or verb in {
                         'covers', 'spans', 'uses', 'includes', 'contains', 'covered', 'included', 'contained',
                     }
@@ -752,7 +762,10 @@ Best regards,
             if not bullet and heading and title:
                 projects.append({"name": title, "description": "", "technologies": []})
                 descriptions = []
-            elif projects and (bullet or span) and len(descriptions) < 3:
+            elif not bullet and not span:
+                # An unrecognized line breaks the contiguous description.
+                descriptions = None
+            elif descriptions is not None and len(descriptions) < 3:
                 descriptions.append(line[1:].strip() if bullet else line)
                 projects[-1]["description"] = " | ".join(descriptions)
 
@@ -764,12 +777,12 @@ Best regards,
         # Standalone labels always end a section. Inline labels can also be
         # skill groups ("Languages: Go") or project names ("Portfolio: Map").
         standalone = {
-            "summary", "objective", "profile", "portfolio", "leadership",
+            "portfolio", "leadership",
             "achievements", "training", "languages", "awards", "publications",
             "interests", "volunteering", "honors",
         }
         boundaries = {
-            "professional summary", "contact", "contact information", "contact details",
+            "summary", "objective", "profile", "professional summary", "contact", "contact information", "contact details",
             "contact info", "personal details", "email", "phone", "linkedin", "website",
             "location", "address", "experience", "professional experience", "work experience",
             "relevant experience", "volunteer experience", "professional background",
@@ -813,26 +826,43 @@ Best regards,
     @staticmethod
     def _usable_resume_response(data: Any) -> bool:
         """Reject provider errors and blank copies of the prompt's JSON template."""
-        if not isinstance(data, dict) or data.get("error"):
+        if not isinstance(data, dict):
             return False
 
-        def populated(value: Any) -> bool:
-            if isinstance(value, str):
-                return bool(value.strip())
-            if isinstance(value, dict):
-                return any(populated(item) for item in value.values())
-            if isinstance(value, list):
-                return any(populated(item) for item in value)
-            return bool(value)
+        scalars = {"name", "jobTitle", "title", "email", "phone", "location", "linkedin", "github", "website", "portfolio", "summary"}
+        records = {
+            "projects": {"name", "description", "url", "link", "technologies"},
+            "experience": {"company", "role", "title", "location", "duration", "description", "start_date", "end_date"},
+            "education": {"institution", "school", "degree", "field", "major", "graduation_year", "year", "gpa"},
+        }
+        values = []
+        for key, value in data.items():
+            if key in scalars:
+                values.append(value)
+            elif key in {"skills", "certifications"} and isinstance(value, list):
+                values.extend(value)
+            elif key in records and isinstance(value, list):
+                for item in value:
+                    # ProfileData also accepts a project represented by its name.
+                    if key == "projects" and isinstance(item, str):
+                        values.append(item)
+                        continue
+                    if not isinstance(item, dict) or not item.keys() <= records[key]:
+                        return False
+                    for field, entry in item.items():
+                        if field == "technologies":
+                            if not isinstance(entry, list):
+                                return False
+                            values.extend(entry)
+                        else:
+                            values.append(entry)
+            else:
+                return False
+        return all(isinstance(v, str) for v in values) and any(v.strip() for v in values)
 
-        return populated(data)
-
-    async def parse_resume(self, text: str) -> Dict[str, Any]:
-        """Parse resume text and extract structured data with high precision.
-        
-        Increased limit to 30,000 characters (~7500-10000 tokens) for full extraction.
-        """
-        
+    @staticmethod
+    def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
+        """Clean the input and extract the same contact fields for both upload routes."""
         result = {
             "name": "",
             "jobTitle": "",
@@ -894,6 +924,11 @@ Best regards,
             loc_parts = [p for p in location_match.groups() if p]
             result["location"] = " ".join(loc_parts)
         
+        return text, result
+
+    async def parse_resume(self, text: str) -> Dict[str, Any]:
+        """Parse resume text, using local sections if the provider fails."""
+        text, result = self._resume_basics(text)
         # AI-POWERED EXTRACTION (Primary)
         if self.is_configured:
             try:
@@ -961,20 +996,7 @@ RESUME TEXT:
         yield "data: " + json.dumps({"status": "extracting", "message": "Reading file content..."}) + "\n\n"
         await asyncio.sleep(0.1)
 
-        # 2. Heuristic extraction (fast)
-        result = {
-            "name": "", "jobTitle": "", "email": "", "phone": "", "linkedin": "",
-            "github": "", "website": "", "location": "", "summary": "",
-            "experience": [], "education": [], "skills": [], "projects": [], "certifications": []
-        }
-        
-        # Fast Link Extraction
-        email_match = re.search(r'[\w\.\-\+]++@[\w\.\-]+\.\w+', text)
-        if email_match: result["email"] = email_match.group()
-        
-        linkedin_match = re.search(r'linkedin\.com/in/([a-zA-Z0-9\-_]+)', text, re.I)
-        if linkedin_match: result["linkedin"] = linkedin_match.group(1)
-        
+        text, result = self._resume_basics(text)
         if not self.is_configured:
             result.update(self._offline_resume_sections(text))
 

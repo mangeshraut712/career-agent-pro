@@ -270,3 +270,66 @@ def test_one_populated_project_preserves_partial_provider_response(monkeypatch, 
     data = upload(endpoint, RESUME)
     assert data["skills"] == []
     assert data["projects"] == [{"name": "Provider project", "description": ""}]
+
+
+@pytest.mark.parametrize("label", ["Summary", "Objective", "Profile"])
+def test_inline_narrative_ends_skills(monkeypatch, label):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    data = upload("/parse-resume", f"Alex Example\nSkills: Go\n{label}: Passionate engineer.\nMore prose.")
+    assert data["skills"] == ["Go"]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+@pytest.mark.parametrize("payload", [
+    {"message": "partial"}, {"skills": "Python"}, {"projects": [42]}, {"projects": [{"technologies": "Go"}]},
+    {"name": ["Alex"]}, {"experience": [{"duration": 42}]}, {"skills": ["Go"], "status": "failed"},
+])
+def test_invalid_provider_shape_recovers_local_projects(monkeypatch, endpoint, payload):
+    async def completion(*args, **kwargs):
+        return json.dumps(payload)
+
+    async def stream(*args, **kwargs):
+        yield json.dumps(payload)
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", completion)
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    data = upload(endpoint, RESUME)
+    assert data["skills"] == ["Go", "C", "हिन्दी", "日本語", "Docker"]
+    assert data["projects"][1]["name"] == "Transit Map"
+    assert not {"message", "status"}.intersection(data)
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_stream_recovery_keeps_same_contact_fields_as_regular_upload(monkeypatch, configured):
+    monkeypatch.setattr("main.ai_service.is_configured", configured)
+    monkeypatch.setattr("main.ai_service.client", None)
+    text = """Alex Example
+alex@example.com
++1 202 555 0143
+github.com/example
+Website: https://example.com
+Boston, MA
+Skills: Go"""
+    regular = upload("/parse-resume", text)
+    streamed = upload("/parse-resume-stream", text)
+    for field in ("name", "phone", "github", "website", "location", "email", "skills"):
+        assert regular[field] and streamed[field] == regular[field]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_supported_project_and_portfolio_aliases_survive_validation(monkeypatch, endpoint):
+    payload = {"portfolio": "https://example.com", "projects": ["Map", {"name": "Atlas", "technologies": ["R"]}]}
+
+    async def completion(*args, **kwargs):
+        return json.dumps(payload)
+
+    async def stream(*args, **kwargs):
+        yield json.dumps(payload)
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", completion)
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    data = upload(endpoint, RESUME)
+    assert data["portfolio"] == payload["portfolio"]
+    assert data["projects"] == payload["projects"]

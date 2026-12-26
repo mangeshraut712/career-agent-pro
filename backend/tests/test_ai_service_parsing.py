@@ -335,3 +335,31 @@ def test_dated_result_stays_with_project_regardless_of_value_format(service, res
     assert [(p["name"], p["description"]) for p in projects] == [
         ("Forecast", f"{note} | Modeled growth"),
     ]
+
+
+def test_unknown_heading_breaks_project_bullet_ownership(service):
+    text = "First (Go)\n• Built the first map\nSecond Project\n• Built a different map\nThird (R)\n• Forecast"
+    projects = service._parse_projects(text)
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", "Built the first map"), ("Third", "Forecast"),
+    ]
+
+
+@pytest.mark.parametrize("metadata", [
+    "Jan 2024 - Present | Remote", "Jan 2024 - Present | Go", "Jan 2024 - Present Boston, MA",
+    "Jan 2024 - Present | Tech Stack: Python", "2024 - Present | Hybrid", "Jan 2024 - Present",
+])
+def test_standalone_project_metadata_keeps_bullets(service, metadata):
+    projects = service._parse_projects(f"First (R)\n{metadata}\n• First result")
+    assert [(p["name"], p["description"]) for p in projects] == [("First", "First result")]
+
+
+def test_action_word_can_start_a_dated_title(service):
+    title = "Built Dashboard Jan 2024 - Feb 2025 v2"
+    projects = service._parse_projects(f"First (R)\n{title}\n• Added reports")
+    assert [(p["name"], p["description"]) for p in projects] == [("First", ""), (title, "Added reports")]
+
+
+def test_grouped_skill_categories_and_list_markers(service):
+    skills = service._parse_skills("Languages, Frameworks: Python, Go\n- C++\n○ R\n• Qt, Tools: Docker")
+    assert skills == ["Python", "Go", "C++", "R", "Qt", "Docker"]

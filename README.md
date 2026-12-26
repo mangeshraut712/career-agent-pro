@@ -316,10 +316,14 @@ Response:
 
 ### Resume Parsing
 
-When the AI provider is unavailable or returns an error, both `/parse-resume` and
-`/parse-resume-stream` read explicitly labelled skills and projects from the extracted text. Use headings such as `Technical Skills:` and
-`Selected Projects`. List skills with commas or vertical bars. Project headings can include
-a parenthesized technology or a month and year range, followed by bullet points.
+Both `/parse-resume` and `/parse-resume-stream` can recover contact details, skills
+and projects locally when the AI provider is unavailable, returns an error or
+sends a blank or malformed profile.
+
+Use explicit headings such as `Technical Skills:` and `Selected Projects`.
+Separate skills with commas, vertical bars or bullets. Include a parenthesized
+technology or a month and year range in each project heading. Keep its bullets
+together. An unrecognized heading ends the previous project's bullet list.
 
 ```bash
 POST /parse-resume
