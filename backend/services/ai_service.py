@@ -674,13 +674,15 @@ Best regards,
         lines = [l.strip() for l in text.split('\n') if l.strip()]
         
         year = r'(?:19|20)\d{2}'
-        # Keep dates inside titles. Only a range end may use an abbreviated year.
-        range_end = rf'(?:{MONTH_YEAR}|{year}|\d{{2}}|Present|Current)'
-        range_tail = rf'\s*(?:[–—-]|\bto\b)\s*{range_end}'
-        ending = r'[.,;:]?\s*$'
-        month_range = re.compile(rf'{MONTH_YEAR}{range_tail}{ending}', re.I)
+        # A complete month range can precede a location or tech stack.
+        # Short range ends need a delimiter so "Jan 2024 - 20%" stays prose.
+        separator = r'\s*(?:[–—-]|\bto\b)\s*'
+        ending = r'[.,;:]?\s*(?:$|[|•])'
+        range_end = rf'(?:{MONTH_YEAR}|{year}\b|(?:Present|Current|Now)\b|\d{{2}}(?={ending}))'
+        month_range = re.compile(rf'{MONTH_YEAR}{separator}{range_end}', re.I)
+        # A single date or bare-year range may instead be part of the title.
         date_suffix = re.compile(
-            rf'(?:{MONTH_YEAR}|\s+{year})(?:{range_tail})?{ending}', re.I,
+            rf'(?:{MONTH_YEAR}|\s+{year}(?:{separator}{range_end})?){ending}', re.I,
         )
 
         i = 0
@@ -689,11 +691,12 @@ Best regards,
                 i += 1
                 continue
             
-            if month_range.search(lines[i]) or '(' in lines[i]:
+            name = re.sub(r'\([^)]+\)', '', lines[i])
+            dates = month_range.search(name)
+            if dates or '(' in lines[i]:
                 proj = {"name": "", "description": "", "technologies": []}
-                
-                name = re.sub(r'\([^)]+\)', '', lines[i])
-                proj["name"] = date_suffix.sub('', name).strip()
+                dates = dates or date_suffix.search(name)
+                proj["name"] = (name[:dates.start()] if dates else name).strip()
 
                 bullets = []
                 i += 1
@@ -711,6 +714,41 @@ Best regards,
             i += 1
         
         return projects
+
+    def _offline_resume_sections(self, text: str) -> Dict[str, list]:
+        """Restrict local parsing to explicitly labelled skills and projects."""
+        sections = {"skills": [], "projects": []}
+        boundaries = {
+            "summary", "professional summary", "objective", "profile", "contact",
+            "contact information", "contact details", "contact info", "personal details",
+            "email", "phone", "linkedin", "portfolio", "website",
+            "experience", "professional experience", "work experience", "employment",
+            "work history", "employment history", "education", "certifications",
+            "awards", "publications", "volunteering", "interests", "references",
+            "leadership", "achievements", "internships", "training", "honors",
+        }
+        active = None
+        for line in text.splitlines():
+            heading, _, content = line.strip().partition(":")
+            label = " ".join(heading.casefold().split())
+            if label in {"skills", "technical skills", "core skills"}:
+                active = "skills"
+            elif label in {"projects", "selected projects", "personal projects", "academic projects"}:
+                active = "projects"
+            elif label in boundaries:
+                active = None
+            else:
+                content = line
+            if active == "skills" and re.search(r'[\w.+-]@[\w.-]+\.[a-zA-Z]+', content):
+                # A contact line can follow a skills list without a heading.
+                active = None
+            if active and content.strip():
+                sections[active].append(content.strip())
+
+        return {
+            "skills": self._parse_skills("\n".join(sections["skills"])),
+            "projects": self._parse_projects("\n".join(sections["projects"])),
+        }
 
     async def parse_resume(self, text: str) -> Dict[str, Any]:
         """Parse resume text and extract structured data with high precision.
@@ -829,10 +867,11 @@ RESUME TEXT:
                             result["jobTitle"] = val
                         else:
                             result[key] = val
-                            
+                return result
             except Exception as e:
                 logger.warning(f"AI parsing failed, using heuristic results: {str(e)}")
 
+        result.update(self._offline_resume_sections(text))
         return result
         
     async def stream_parse_resume(self, text: str):
@@ -856,6 +895,9 @@ RESUME TEXT:
         linkedin_match = re.search(r'linkedin\.com/in/([a-zA-Z0-9\-_]+)', text, re.I)
         if linkedin_match: result["linkedin"] = linkedin_match.group(1)
         
+        if not self.is_configured:
+            result.update(self._offline_resume_sections(text))
+
         yield "data: " + json.dumps({"status": "heuristics", "data": result}) + "\n\n"
 
         # 3. AI Powered Streaming Extraction

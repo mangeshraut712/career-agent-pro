@@ -165,6 +165,12 @@ def test_monthly_progress_note_is_not_a_project_heading(service):
     ("Chat Builder Jan 2024 — Present", "Chat Builder"),
     ("Chat Builder Jan 2024 to Feb. 2025", "Chat Builder"),
     ("Widget (C) Sept. 2021 – 2022.", "Widget"),
+    ("Transit Map Jan 2024 - Present | Python, Go", "Transit Map"),
+    ("Transit Map (Go) Jan 2024 - May 2025 Remote", "Transit Map"),
+    ("Transit Map (Go) Jan 2024 - Now", "Transit Map"),
+    ("Transit Map May 2024 to Now, Boston", "Transit Map"),
+    ("Transit Map (Go) Jan 2024 | Remote", "Transit Map"),
+    ("Transit Map (Go) 2024 — Now", "Transit Map"),
     ("Project 2048 (C) 2023", "Project 2048"),
 ])
 def test_project_dates_preserve_title_numbers(service, heading, expected):
