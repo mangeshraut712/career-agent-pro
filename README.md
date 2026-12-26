@@ -262,7 +262,7 @@ graph LR
 3. Select "Cover Letter" type
 4. Click "Generate with AI"
 5. Review AI-generated letter
-6. Copy or export
+6. Choose **Copy Source** to copy the draft. If the browser blocks clipboard access, select the text and copy it manually or retry.
 
 ### 3. Outreach Strategy
 
@@ -276,6 +276,7 @@ graph LR
    - LinkedIn connection requests
    - Follow-up templates
    - Hiring manager messages
+5. Select a draft and choose **Copy Source**. The copy includes the subject when present. If copying fails, the message remains available to select manually.
 
 ---
 

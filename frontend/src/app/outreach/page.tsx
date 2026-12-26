@@ -31,6 +31,7 @@ import { useToast } from "@/components/ui/Toast";
 import axios from "axios";
 import API_URL from "@/lib/api";
 
+import { useDraftCopy } from "@/hooks/useDraftCopy";
 import { useAppData } from "@/hooks/useAppData";
 import Link from "next/link";
 
@@ -79,7 +80,11 @@ export default function OutreachStrategyPage() {
   const [strategy, setStrategy] = useState<OutreachStrategy | null>(null);
   const [selectedMessage, setSelectedMessage] =
     useState<OutreachMessage | null>(null);
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const { copy, copied } = useDraftCopy(
+    selectedMessage?.subject
+      ? `Subject: ${selectedMessage.subject}\n\n${selectedMessage.message}`
+      : (selectedMessage?.message ?? ""),
+  );
 
   const generateStrategy = async () => {
     if (!currentJob) {
@@ -149,16 +154,6 @@ export default function OutreachStrategyPage() {
     } finally {
       setIsGenerating(false);
     }
-  };
-
-  const copyMessage = async (message: OutreachMessage, index: number) => {
-    const fullMessage = message.subject
-      ? `Subject: ${message.subject}\n\n${message.message}`
-      : message.message;
-    await navigator.clipboard.writeText(fullMessage);
-    setCopiedIndex(index);
-    toast("Protocol Copied.", "success");
-    setTimeout(() => setCopiedIndex(null), 2000);
   };
 
   return (
@@ -386,25 +381,16 @@ export default function OutreachStrategyPage() {
                             </div>
                             <AppleButton
                               variant="secondary"
-                              onClick={() =>
-                                copyMessage(
-                                  selectedMessage,
-                                  strategy.messages.indexOf(selectedMessage),
-                                )
-                              }
+                              onClick={copy}
                               size="sm"
                               className="font-bold border-border/40"
                             >
-                              {copiedIndex ===
-                              strategy.messages.indexOf(selectedMessage) ? (
+                              {copied ? (
                                 <Check size={14} className="text-emerald-500" />
                               ) : (
                                 <Copy size={14} />
                               )}
-                              {copiedIndex ===
-                              strategy.messages.indexOf(selectedMessage)
-                                ? "Copied"
-                                : "Copy Source"}
+                              {copied ? "Copied" : "Copy Source"}
                             </AppleButton>
                           </div>
 

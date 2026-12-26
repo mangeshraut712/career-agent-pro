@@ -27,6 +27,7 @@ import axios from "axios";
 import API_URL from "@/lib/api";
 import Link from "next/link";
 
+import { useDraftCopy } from "@/hooks/useDraftCopy";
 import { useAppData } from "@/hooks/useAppData";
 
 type MessageType = "cover_letter" | "email" | "linkedin" | "follow_up";
@@ -77,8 +78,8 @@ export default function CommunicationPage() {
   const { toast } = useToast();
   const [messageType, setMessageType] = useState<MessageType>("cover_letter");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [generatedContent, setGeneratedContent] = useState("");
+  const { copy, copied } = useDraftCopy(generatedContent);
   const { currentJob, profile } = useAppData();
 
   const generateMessage = async () => {
@@ -181,13 +182,6 @@ ${name}`,
     } finally {
       setIsGenerating(false);
     }
-  };
-
-  const copyToClipboard = async () => {
-    await navigator.clipboard.writeText(generatedContent);
-    setCopied(true);
-    toast("Copied to Clipboard!", "success");
-    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -343,7 +337,7 @@ ${name}`,
                     <div className="flex gap-3">
                       <AppleButton
                         variant="secondary"
-                        onClick={copyToClipboard}
+                        onClick={copy}
                         size="sm"
                         className="font-bold border-border/40 backdrop-blur-sm"
                       >
@@ -352,7 +346,7 @@ ${name}`,
                         ) : (
                           <Copy size={16} />
                         )}
-                        {copied ? "Synchronized" : "Copy Source"}
+                        {copied ? "Copied" : "Copy Source"}
                       </AppleButton>
                       <AppleButton
                         variant="secondary"
@@ -367,7 +361,7 @@ ${name}`,
 
                 {/* Main Editor Area */}
                 <div className="flex-1 relative p-10 overflow-auto">
-                  <AnimatePresence mode="wait">
+                  <AnimatePresence>
                     {isGenerating ? (
                       <motion.div
                         key="thinking"
