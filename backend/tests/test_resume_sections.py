@@ -475,3 +475,17 @@ def test_labelled_project_title_needs_no_bullet(monkeypatch, tail):
     monkeypatch.setattr("main.ai_service.is_configured", False)
     data = upload("/parse-resume", f"Alex Example\nProjects\nProfile: Career Map (Go){tail}")
     assert data["projects"][0]["name"] == "Profile: Career Map"
+
+
+@pytest.mark.parametrize("heading,expected", [
+    ("Managed Services Portal", "Managed Services Portal"),
+    ("Profile: Career Map (Go)", "Profile: Career Map"),
+    ("Data Pipeline, ML", "Data Pipeline, ML"),
+])
+def test_project_note_before_another_title_preserves_the_next_list(monkeypatch, heading, expected):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    text = f"Alex Example\nProjects\nFirst (R)\nSummary: Regional data\n{heading}\n• Second result"
+    projects = upload("/parse-resume", text)["projects"]
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", "Summary: Regional data"), (expected, "Second result"),
+    ]

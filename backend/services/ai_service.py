@@ -21,6 +21,11 @@ MONTH_YEAR = (
     r'Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
     r'\.?\s*\d{4}\b'
 )
+US_LOCATION = re.compile(
+    r"[A-Z][\w'.’-]*(?: [A-Z][\w'.’-]*)*,\s*"
+    r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|'
+    r'MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)(?: \d{5})?'
+)
 
 
 class AIService:
@@ -681,12 +686,24 @@ Best regards,
             return True
         if re.match(r'(?:tech stack|stack|tools|technologies)\s*:', detail):
             return True
-        if ',' in text and re.fullmatch(r",?\s*[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)*(?:,\s*[A-Z]{2})?", text):
+        if US_LOCATION.fullmatch(text.lstrip('|•, ')):
+            return True
+        if text.startswith(',') and re.fullmatch(r",\s*[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)*", text):
             return True
         parts = [part.strip() for part in detail.split(',') if part.strip()]
         if len(parts) > 1:
             return text.startswith(('|', '•', ',')) or all(part in tools for part in parts)
         return text.startswith(('|', '•', ',')) and detail in tools
+
+    @staticmethod
+    def _plain_project_title(line: str, following: str) -> bool:
+        """A standalone title must introduce its own list."""
+        return (
+            bool(line) and following.startswith(('○', '•', '-'))
+            and ':' not in line and not line.endswith(('.', '!', '?'))
+            and not US_LOCATION.fullmatch(line)
+            and all(word[0].isupper() or word in {"of", "and", "for", "the"} for word in line.split())
+        )
 
     def _parse_projects(self, text: str, skills: Optional[List[str]] = None) -> List[Dict[str, Any]]:
         """Parse headings with dates or parenthesized technologies and their bullets."""
@@ -761,15 +778,16 @@ Best regards,
                 if before and self._project_metadata(name[last.end():], tools):
                     title = before
 
-            # Use the list structure to distinguish a new plain title after
-            # a completed bullet list from an introductory action sentence.
             action, _, obj = line.partition(' ')
             starts_action = action.casefold() in actions
-            if not bullet and not matches and not heading and i + 1 < len(lines) and lines[i + 1].startswith(markers):
-                between_lists = i == 0 or lines[i - 1].startswith(markers)
-                title_words = all(word[0].isupper() or word in {"of", "and", "for", "the"} for word in line.split())
-                if title_words and not line.endswith(('.', '!', '?')) and ':' not in line:
-                    heading = not starts_action or (between_lists and obj.casefold() not in tools)
+            following = lines[i + 1] if i + 1 < len(lines) else ""
+            if not bullet and not matches and not heading and self._plain_project_title(line, following):
+                # Preserve an introductory action with a technology object
+                # ("Used AWS"). Between bullet lists the title starts a new entry.
+                introductory = descriptions == [] and starts_action and (
+                    obj.casefold() in tools or obj.partition(' ')[0].isupper()
+                )
+                heading = not introductory
 
             if not bullet and heading and title:
                 projects.append({"name": title, "description": "", "technologies": []})
@@ -833,10 +851,15 @@ Best regards,
                 following = lines[index + 1] if index + 1 < len(lines) else ""
                 next_label = re.split(r":| \| ", following, maxsplit=1)[0].strip().casefold()
                 labelled_title = "(" in content or re.search(MONTH_YEAR, content, re.I)
-                next_project = "(" in following or re.search(MONTH_YEAR, following, re.I)
+                after = lines[index + 2] if index + 2 < len(lines) else ""
+                next_project = (
+                    "(" in following or re.search(MONTH_YEAR, following, re.I)
+                    or self._plain_project_title(following, after)
+                )
+                labelled_next = next_label in {"summary", "objective", "profile"} and next_project
                 note = (
                     sections["projects"] and not sections["projects"][-1].startswith(("•", "○", "-"))
-                    and next_label not in boundaries
+                    and (next_label not in boundaries or labelled_next)
                     and (following.startswith(("•", "○", "-")) or next_project)
                 )
                 if labelled_title or note:
@@ -849,12 +872,7 @@ Best regards,
                 content = line
             if active == "skills" and (
                 re.search(r'(?:https?://|www\.|[\w.+-]@[\w.-]+\.)', content, re.I)
-                or re.fullmatch(
-                    r'[A-Z][a-z]+(?: [A-Z][a-z]+)*,\s*'
-                    r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|'
-                    r'MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)(?: \d{5})?',
-                    content.strip(),
-                )
+                or US_LOCATION.fullmatch(content.strip())
             ):
                 active = None
             if active and content.strip():

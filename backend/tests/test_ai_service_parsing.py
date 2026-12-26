@@ -398,3 +398,23 @@ def test_capitalized_object_stays_in_open_project(service, sentence):
     assert [(p["name"], p["description"]) for p in projects] == [
         ("Map", f"{sentence} | Added routes"),
     ]
+
+
+@pytest.mark.parametrize("prefix,title", [
+    ("", "Managed Services Portal"),
+    ("Built a route picker.\n", "Built Dashboard"),
+    ("Jan 2024 - Present | Remote\n", "Improved Transit Map"),
+    ("• Added routes\n", "Built C++"),
+    ("• Added routes\n", "Data Pipeline, ML"),
+])
+def test_plain_project_title_owns_its_bullets_after_any_row(service, prefix, title):
+    projects = service._parse_projects(f"Map (Go)\n{prefix}{title}\n• Published report")
+    assert [p["name"] for p in projects] == ["Map", title]
+    assert projects[1]["description"] == "Published report"
+    assert "Published report" not in projects[0]["description"]
+
+
+@pytest.mark.parametrize("location", ["Boston, MA", "San Jose, CA", "St. Louis, MO", "O’Fallon, IL", "Winston-Salem, NC"])
+def test_city_and_state_remain_project_metadata(service, location):
+    projects = service._parse_projects(f"Map (Go)\n{location}\n• Added routes")
+    assert [(p["name"], p["description"]) for p in projects] == [("Map", "Added routes")]
