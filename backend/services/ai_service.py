@@ -21,6 +21,27 @@ MONTH_YEAR = (
     r'Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
     r'\.?\s*\d{4}\b'
 )
+SKILL_HEADINGS = {"skills", "technical skills", "core skills"}
+PROJECT_HEADINGS = {"projects", "selected projects", "personal projects", "academic projects"}
+WORK_HEADINGS = {
+    "experience", "professional experience", "work experience", "relevant experience",
+    "volunteer experience", "professional background", "employment", "work history", "employment history",
+}
+CONTACT_HEADINGS = {
+    "contact", "contact information", "contact details", "contact info", "personal details",
+    "email", "phone", "linkedin", "website", "location", "address",
+}
+SECTION_BOUNDARIES = {
+    "summary", "objective", "profile", "professional summary", *CONTACT_HEADINGS, *WORK_HEADINGS,
+    "education", "certifications", "internships", "references", "additional information",
+}
+# Inline labels can also be skill groups ("Languages: Go") or project names ("Portfolio: Map").
+STANDALONE_HEADINGS = {
+    "portfolio", "leadership", "achievements", "training", "languages", "awards",
+    "publications", "interests", "volunteering", "honors",
+}
+BODY_HEADINGS = (SECTION_BOUNDARIES - CONTACT_HEADINGS) | SKILL_HEADINGS | PROJECT_HEADINGS | STANDALONE_HEADINGS
+
 US_LOCATION = re.compile(
     r"[A-Z][\w'.’-]*(?: [A-Z][\w'.’-]*)*,\s*"
     r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|'
@@ -814,23 +835,6 @@ Best regards,
     def _offline_resume_sections(self, text: str) -> Dict[str, list]:
         """Keep local recovery within explicitly labelled sections."""
         sections = {key: [] for key in ("skills", "projects", "experience", "education", "certifications")}
-        work_labels = {
-            "experience", "professional experience", "work experience", "relevant experience",
-            "volunteer experience", "professional background", "employment", "work history", "employment history",
-        }
-        # Standalone labels always end a section. Inline labels can also be
-        # skill groups ("Languages: Go") or project names ("Portfolio: Map").
-        standalone = {
-            "portfolio", "leadership",
-            "achievements", "training", "languages", "awards", "publications",
-            "interests", "volunteering", "honors",
-        }
-        boundaries = {
-            "summary", "objective", "profile", "professional summary", "contact", "contact information", "contact details",
-            "contact info", "personal details", "email", "phone", "linkedin", "website",
-            "location", "address", *work_labels, "education", "certifications",
-            "internships", "references", "additional information",
-        }
         active = None
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         for index, line in enumerate(lines):
@@ -839,11 +843,11 @@ Best regards,
             parts = re.split(r":(?: +\| )?| \| ", line.strip(), maxsplit=1)
             label = " ".join(parts[0].casefold().split())
             content = parts[1] if len(parts) > 1 else ""
-            if label in {"skills", "technical skills", "core skills"}:
+            if label in SKILL_HEADINGS:
                 active = "skills"
-            elif label in {"projects", "selected projects", "personal projects", "academic projects"}:
+            elif label in PROJECT_HEADINGS:
                 active = "projects"
-            elif label in work_labels:
+            elif label in WORK_HEADINGS:
                 active = "experience"
             elif label in {"education", "certifications"}:
                 active = label
@@ -861,14 +865,14 @@ Best regards,
                 labelled_next = next_label in {"summary", "objective", "profile"} and next_project
                 note = (
                     sections["projects"] and not sections["projects"][-1].startswith(("•", "○", "-"))
-                    and (next_label not in boundaries or labelled_next)
+                    and (next_label not in SECTION_BOUNDARIES or labelled_next)
                     and (following.startswith(("•", "○", "-")) or next_project)
                 )
                 if labelled_title or note:
                     content = line
                 else:
                     active = None
-            elif label in boundaries or (label in standalone and not content.strip()):
+            elif label in SECTION_BOUNDARIES or (label in STANDALONE_HEADINGS and not content.strip()):
                 active = None
             else:
                 content = line
@@ -975,12 +979,22 @@ Best regards,
         
         # HEURISTIC EXTRACTION (Safety Fallback)
         lines = [l.strip() for l in text.split('\n') if l.strip()]
+        # Do not fill an omitted name with a section heading, a URL or
+        # text from the body of a résumé that has no contact header.
         for line in lines[:8]:
-            if '@' not in line and not any(c.isdigit() for c in line[:5]) and len(line) > 3:
-                if not any(skip in line.lower() for skip in ['summary', 'skills', 'experience', 'resume', 'cv']):
-                    result["name"] = line
+            label = " ".join(re.split(r":| \| ", line, maxsplit=1)[0].casefold().split())
+            if label in BODY_HEADINGS:
+                break
+            if label in CONTACT_HEADINGS or US_LOCATION.fullmatch(line):
+                continue
+            candidate = re.sub(r"^(?:full )?name\s*:\s*", "", line, flags=re.I)
+            if re.search(r"@|https?://|www\.|github\.com/|linkedin\.com/|:", candidate, re.I):
+                continue
+            if len(candidate) > 3 and not any(c.isdigit() for c in candidate[:5]):
+                if not any(skip in candidate.lower() for skip in ['summary', 'skills', 'experience', 'resume', 'cv']):
+                    result["name"] = candidate
                     break
-        
+
         email_match = re.search(r'[\w\.\-\+]+@[\w\.\-]+\.\w+', text)
         if email_match: result["email"] = email_match.group()
         
@@ -1117,6 +1131,10 @@ RESUME TEXT:
                 result.update(self._offline_resume_sections(text))
                 yield "data: " + json.dumps({"status": "completed", "data": result, "message": "Used local parsing."}) + "\n\n"
             else:
-                yield "data: " + json.dumps({"status": "completed", "data": final_ai_data}) + "\n\n"
+                # The editor saves the completed event, not the earlier
+                # heuristics preview. Keep local contacts when the provider
+                # returned only part of the profile or unusable scalars.
+                result.update(final_ai_data)
+                yield "data: " + json.dumps({"status": "completed", "data": result}) + "\n\n"
         else:
             yield "data: " + json.dumps({"status": "completed", "data": result, "message": "AI not configured, used heuristic parsing."}) + "\n\n"

@@ -526,3 +526,47 @@ Built Dashboard Jan 2022 - Feb 2023
         ("First", "Analyzed Jan 2020 to Feb 2021 | Validated the results"),
         ("Built Dashboard", "Shared metrics"),
     ]
+
+
+@pytest.mark.parametrize("invalid", [{}, {"name": None, "phone": 42, "email": " ", "location": []}])
+def test_partial_stream_keeps_local_contacts_and_valid_provider_fields(monkeypatch, invalid):
+    text = """Contact Information
+Name: Alex Example
+alex@example.com
++1 202 555 0143
+github.com/example
+Website: https://example.com
+Boston, MA
+Skills: Go"""
+    payload = json.dumps({"summary": "Cartographer", "github": "chosen", "skills": [], **invalid})
+
+    async def stream(*args, **kwargs):
+        yield payload
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", AsyncMock(return_value=payload))
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    regular = upload("/parse-resume", text)
+    streamed = upload("/parse-resume-stream", text)
+    assert streamed["name"] == "Alex Example"
+    assert streamed["summary"] == "Cartographer"
+    assert streamed["github"] == "chosen"
+    assert streamed["skills"] == []
+    for field in ("name", "email", "phone", "website", "location"):
+        assert regular[field] and streamed.get(field) == regular[field]
+
+
+@pytest.mark.parametrize("first", ["Projects", "Technical Skills: Go", "Education", "Website: https://example.com", "Employment History"])
+def test_partial_response_does_not_use_a_section_or_link_as_name(monkeypatch, first):
+    payload = '{"summary":"Cartographer"}'
+
+    async def stream(*args, **kwargs):
+        yield payload
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", AsyncMock(return_value=payload))
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    for endpoint in ("/parse-resume-stream", "/parse-resume"):
+        data = upload(endpoint, f"{first}\nProjects\nAtlas (Go)\n- Added routes")
+        assert not data.get("name")
+        assert data["summary"] == "Cartographer"
