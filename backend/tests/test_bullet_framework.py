@@ -5,7 +5,7 @@ import pytest
 from services.bullet_framework import BulletFramework, CompanyStage
 
 
-def test_analyze_bullet_full_framework_compliance():
+def test_analyze_bullet_full_framework_compliance() -> None:
     """A bullet fulfilling all six points and metrics is analyzed with high score."""
     bullet = (
         "Architected enterprise-wide streaming infrastructure using Apache Kafka, "
@@ -23,7 +23,7 @@ def test_analyze_bullet_full_framework_compliance():
     assert analysis.score >= 75.0
 
 
-def test_analyze_bullet_missing_framework_points():
+def test_analyze_bullet_missing_framework_points() -> None:
     """Missing starting verbs, context, and metrics produce constructive suggestions."""
     bullet = "worked on internal bug fixes for users"
     analysis = BulletFramework.analyze_bullet(bullet)
@@ -34,7 +34,7 @@ def test_analyze_bullet_missing_framework_points():
     assert any("quantifiable" in s.lower() for s in analysis.suggestions)
 
 
-def test_detect_company_stage_heuristics():
+def test_detect_company_stage_heuristics() -> None:
     """Stage detection correctly identifies early-stage, growth, and enterprise job contexts."""
     early_jd = "Fast-growing pre-seed startup seeking a scrappy builder to rapidly prototype MVPs."
     assert BulletFramework.detect_company_stage(early_jd) == CompanyStage.EARLY_STAGE
@@ -46,7 +46,7 @@ def test_detect_company_stage_heuristics():
     assert BulletFramework.detect_company_stage(enterprise_jd) == CompanyStage.ENTERPRISE
 
 
-def test_calculate_competency_weights():
+def test_calculate_competency_weights() -> None:
     """Competency weighting distributes importance proportional to keyword frequencies."""
     jd = "Python Python Python backend data engineering pipelines API architecture"
     competency_areas = [
@@ -60,7 +60,7 @@ def test_calculate_competency_weights():
     assert backend.weight > frontend.weight
 
 
-def test_get_spinning_keywords():
+def test_get_spinning_keywords() -> None:
     """Spinning keywords catalog provides stage-specific vocabulary."""
     startup_kw = BulletFramework.get_spinning_keywords(CompanyStage.EARLY_STAGE)
     assert "MVP" in startup_kw and "lean" in startup_kw
@@ -120,3 +120,7 @@ def test_method_still_detected_for_whole_words():
         "Improved quality with peer review",
     ):
         assert BulletFramework.analyze_bullet(bullet).has_method is True, bullet
+
+def test_region_count_is_a_supported_impact_signal() -> None:
+    assert BulletFramework._check_impact("across 10 regions")
+    assert not BulletFramework._check_impact("across regions")

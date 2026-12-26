@@ -316,6 +316,24 @@ Response:
 
 ### Resume Parsing
 
+Both `/parse-resume` and `/parse-resume-stream` can recover contact details and
+labelled sections locally when the AI provider is unavailable or returns an
+unusable profile. When a partial response omits contact details or gives them
+the wrong type, both routes keep the details extracted from the upload.
+A name can share a header line with links or labelled details such as
+`Phone Number:` and `Email Address:`. Both routes return the
+professional headline as `jobTitle` even if the provider calls it `title`.
+Missing or malformed skills, projects, experience, education
+and certifications can be recovered individually. Explicit empty lists are
+preserved in an otherwise usable profile.
+
+Use explicit headings such as `Technical Skills:` and `Selected Projects`.
+Separate skills with commas, vertical bars or bullets. Include a parenthesized
+technology or a month and year range in each project heading. Keep its bullets
+together. A standalone title such as `Managed Services Portal` between bullet
+lists can also start a new project. Use separate headings for `Experience`,
+`Education` and `Certifications`, with one certification per line.
+
 ```bash
 POST /parse-resume
 Content-Type: multipart/form-data

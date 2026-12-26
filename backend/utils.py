@@ -29,11 +29,13 @@ def sanitize_filename(filename: Optional[str]) -> str:
     if not filename or not isinstance(filename, str):
         return "file"
     # Remove null bytes and control chars
-    clean = filename.replace("\x00", "").strip()
+    clean = re.sub(r"[\x00-\x1f\x7f]", "", filename).strip()
     clean = clean.replace("\\", "/").split("/")[-1].strip()
     clean = re.sub(r'[<>:"|?*]', '', clean)
     if clean in {"", ".", ".."}:
         return "file"
+    if re.fullmatch(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])", clean.split(".")[0].rstrip(), re.I):
+        clean = "_" + clean
     return clean[:255]
 
 
@@ -43,8 +45,8 @@ def validate_url(url: Optional[str]) -> bool:
         return False
     try:
         result = urlparse(url.strip())
-        return all([result.scheme in ['http', 'https'], result.netloc])
-    except Exception:
+        return all([result.scheme in ['http', 'https'], result.hostname])
+    except ValueError:
         return False
 
 
@@ -65,10 +67,10 @@ def extract_domain(url: Optional[str]) -> Optional[str]:
         return None
     try:
         parsed = urlparse(url.strip())
-        host = (parsed.hostname or parsed.netloc or "").lower()
+        host = (parsed.hostname or "").lower()
         if host.startswith("www."):
             host = host[4:]
         return host or None
-    except Exception:
+    except ValueError:
         return None
 

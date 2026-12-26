@@ -36,6 +36,7 @@ from security_utils import (
 from schemas import EnhancementRequest, CoverLetterRequest, CommunicationRequest, ResumeData, ResumeExportData, BulletSelectionRequest, SixPointBullet
 from services.ai_service import AIService
 from services.job_service import JobService
+from services import export_service as export_service_module
 from services.export_service import ExportService
 from services.autofill_service import AutofillService
 from services.resume_parser import ResumeParser
@@ -287,8 +288,8 @@ async def health():
             "resume_enhancement": ai_status["ai_enabled"],
             "job_extraction": True,
             "cover_letter_generation": ai_status["ai_enabled"],
-            "export_pdf": True,
-            "export_docx": True,
+            "export_pdf": export_service_module.FPDF is not None,
+            "export_docx": export_service_module.Document is not None,
             "export_latex": True,
             "ai_fallbacks": True,  # Always available
         }

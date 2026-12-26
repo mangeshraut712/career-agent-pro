@@ -6,6 +6,7 @@ import logging
 from openai import AsyncOpenAI
 from typing import Dict, Any, List, Optional
 from schemas import ResumeData, JobDescription
+from services.bullet_framework import BulletFramework
 
 # PERMANENT SOLUTION: Import from bulletproof env loader
 from env_loader import get_api_key, is_ai_enabled, get_ai_status
@@ -15,7 +16,37 @@ logger = logging.getLogger(__name__)
 
 # A month name (or abbreviation) and year, e.g. "Jan 2020", "Sept. 2019".
 # Matching any capitalised word here read "Engineer 2017" as a start date.
-MONTH_YEAR = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}'
+MONTH_YEAR = (
+    r'\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|'
+    r'Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
+    r'\.?\s*\d{4}\b'
+)
+SKILL_HEADINGS = {"skills", "technical skills", "core skills"}
+PROJECT_HEADINGS = {"projects", "selected projects", "personal projects", "academic projects"}
+WORK_HEADINGS = {
+    "experience", "professional experience", "work experience", "relevant experience",
+    "volunteer experience", "professional background", "employment", "work history", "employment history",
+}
+CONTACT_HEADINGS = {
+    "contact", "contact information", "contact details", "contact info", "personal details",
+    "email", "phone", "linkedin", "website", "location", "address",
+}
+SECTION_BOUNDARIES = {
+    "summary", "objective", "profile", "professional summary", *CONTACT_HEADINGS, *WORK_HEADINGS,
+    "education", "certifications", "internships", "references", "additional information",
+}
+# Inline labels can also be skill groups ("Languages: Go") or project names ("Portfolio: Map").
+STANDALONE_HEADINGS = {
+    "portfolio", "leadership", "achievements", "training", "languages", "awards",
+    "publications", "interests", "volunteering", "honors",
+}
+BODY_HEADINGS = (SECTION_BOUNDARIES - CONTACT_HEADINGS) | SKILL_HEADINGS | PROJECT_HEADINGS
+
+US_LOCATION = re.compile(
+    r"[A-Z][\w'.’-]*(?: [A-Z][\w'.’-]*)*,\s*"
+    r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|'
+    r'MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)(?: \d{5})?'
+)
 
 
 class AIService:
@@ -478,7 +509,7 @@ Return ONLY the letter with blank lines between paragraphs.
         if "```" in content:
             inner = content.split("```")[1]
             # Drop only the opening language tag (json, text, ...), never the word in the body.
-            return re.sub(r"^[ \t]*(?:json\b|[\w+-]*[ \t]*\n)", "", inner, count=1, flags=re.I).strip()
+            return re.sub(r"^[ \t]*(?:(?:json|text|plaintext|markdown|md|html|yaml|xml)[ \t]*\r?\n|json[ \t]*(?=[{\[]))", "", inner, count=1, flags=re.I).strip()
         return content
 
     async def generate_communication(self, resume: ResumeData, job: JobDescription, comm_type: str) -> str:
@@ -618,6 +649,7 @@ Best regards,
                     connector = (degree_match.group(2) or "in").lower()
                     field = degree_match.group(3).strip() if degree_match.group(3) else ""
                     field = re.sub(r'\s*\d{4}.*$', '', field).strip()
+                    field = re.split(r'\b(?:GPA|CGPA|expected|graduated|graduation|completed)\b', field, flags=re.I)[0].strip()
                     if field and len(field) > 2:
                         # Keep "Master of Science ...": the connector is part of the name.
                         edu["degree"] = f"{degree_type} {connector} {field}"
@@ -643,68 +675,320 @@ Best regards,
     def _parse_skills(self, text: str) -> List[str]:
         """Parse skills from skills section."""
         skills = []
-        
-        for line in text.split('\n'):
-            line = line.strip()
-            if not line:
-                continue
-            
-            if ':' in line:
-                line = line.split(':', 1)[1]
-            
-            parts = re.split(r'[,|•]', line)
-            for part in parts:
-                skill = part.strip()
+        category = re.compile(r'(?:^|\s)(?:languages|frameworks|libraries|tools|platforms|databases|technologies)$', re.I)
+        for group in re.split(r'[\n|•○]', text):
+            # A colon ends a label, including nested labels. Walk back over
+            # adjacent categories without consuming a skill in "Go, Tools:".
+            labels = group.split(':')
+            tokens = []
+            for prefix in labels[:-1]:
+                parts = [part.strip() for part in prefix.lstrip(' -').split(',')]
+                if category.search(parts.pop()):
+                    while parts and category.search(parts[-1]):
+                        parts.pop()
+                tokens.extend(parts)
+            tokens.extend(labels[-1].split(','))
+            for part in tokens:
+                skill = part.strip().lstrip('- ').strip()
                 skill = re.sub(r'\([^)]+\)', '', skill).strip()
-                # Short names like Go, C, R and Qt are real skills; skip only
-                # fragments with no letters or digits.
-                if 0 < len(skill) < 40 and re.search(r'[A-Za-z0-9]', skill):
+                skill = " ".join(skill.split())
+                # Short names like Go, C, R and Qt are real skills; require a
+                # letter in any script to exclude punctuation and numbers.
+                if 0 < len(skill) < 40 and any(ch.isalpha() for ch in skill):
                     skills.append(skill)
         
         return list(dict.fromkeys(skills))[:25]
 
-    def _parse_projects(self, text: str) -> List[Dict[str, str]]:
-        """Parse projects from projects section."""
+    @staticmethod
+    def _project_metadata(tail: str, tools: set[str]) -> bool:
+        """A divider alone cannot distinguish a subtitle from a stack."""
+        text = tail.strip().rstrip('.,;:').strip()
+        if not text:
+            return True
+        detail = " ".join(text.lstrip('|•, ').casefold().split())
+        if detail in {'remote', 'hybrid', 'on-site'}:
+            return True
+        if re.match(r'(?:tech stack|stack|tools|technologies)\s*:', detail):
+            return True
+        if US_LOCATION.fullmatch(text.lstrip('|•, ')):
+            return True
+        if text.startswith(',') and re.fullmatch(r",\s*[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)*", text):
+            return True
+        parts = [part.strip() for part in detail.split(',') if part.strip()]
+        if len(parts) > 1:
+            return text.startswith(('|', '•', ',')) or all(part in tools for part in parts)
+        return text.startswith(('|', '•', ',')) and detail in tools
+
+    @staticmethod
+    def _plain_project_title(line: str, following: str) -> bool:
+        """A standalone title must introduce its own list."""
+        return (
+            bool(line) and following.startswith(('○', '•', '-'))
+            and ':' not in line and not line.endswith(('.', '!', '?'))
+            and not US_LOCATION.fullmatch(line)
+            and all(word[0].isupper() or word in {"of", "and", "for", "the"} for word in line.split())
+        )
+
+    def _parse_projects(self, text: str, skills: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+        """Parse headings with dates or parenthesized technologies and their bullets."""
         projects = []
-        lines = [l.strip() for l in text.split('\n') if l.strip()]
-        
-        i = 0
-        while i < len(lines):
-            if lines[i].lower() == 'remote':
-                i += 1
+        lines = [line.strip() for line in text.splitlines() if line.strip() and line.strip().casefold() != 'remote']
+        # A single unlabelled tool needs evidence beyond the divider. Include
+        # the applicant's own skill names for technologies outside this list.
+        tools = {
+            'python', 'go', 'c', 'c++', 'c#', 'java', 'javascript', 'typescript', 'rust', 'r',
+            'ruby', 'swift', 'kotlin', 'sql', 'react', 'react native', 'node.js', 'next.js',
+            'aws', 'azure', 'google cloud', 'google cloud platform', 'docker', 'kubernetes',
+        }
+        tools.update(" ".join(skill.casefold().split()) for skill in skills or [])
+        year = r'(?:19|20)\d{2}\b'
+        separator = r'\s*(?:[–—-]|\bto\b)\s*'
+        end = rf'(?:{MONTH_YEAR}|{year}|(?:Present|Current|Now)\b|\d{{2}}\b(?!%))'
+        date = re.compile(rf'(?P<start>{MONTH_YEAR}|(?<!\S){year})(?P<range>{separator}{end})?', re.I)
+        markers = ('○', '•', '-')
+        actions = {verb.casefold() for group in BulletFramework.ACTION_VERBS.values() for verb in group}
+        actions.update({'used', 'compared', 'tracked', 'measured', 'studied'})
+        descriptions = None
+        for i, line in enumerate(lines):
+            bullet = line.startswith(markers)
+            name = re.sub(r'\([^)]+\)', '', line).strip()
+            matches = list(date.finditer(name))
+            if not bullet and not matches and '(' not in line and self._project_metadata(line, tools):
                 continue
-            
-            date_match = re.search(rf'({MONTH_YEAR})\s*[–-]\s*({MONTH_YEAR}|Present|Current)', lines[i], re.I)
-            if date_match or '(' in lines[i]:
-                proj = {"name": "", "description": "", "technologies": []}
-                
-                name = re.sub(r'\([^)]+\)', '', lines[i])
-                name = re.sub(rf'\s*(?:{MONTH_YEAR}|(?:19|20)\d{{2}})\b.*$', '', name, flags=re.I)
-                proj["name"] = name.strip()
-                
-                bullets = []
-                i += 1
-                while i < len(lines) and (lines[i].startswith('○') or lines[i].startswith('•') or lines[i].startswith('-')):
-                    bullet = re.sub(r'^[○•\-]\s*', '', lines[i])
-                    bullets.append(bullet)
-                    i += 1
-                
-                proj["description"] = " | ".join(bullets[:3])
-                
-                if proj["name"]:
-                    projects.append(proj)
-                continue
-            
-            i += 1
-        
+            # A separate dates/stack row belongs to the preceding heading.
+            # A date-first subtitle such as "| Benchmark" is still a title.
+            if not bullet and matches and matches[0].start() == 0 and '(' not in line:
+                if self._project_metadata(name[matches[0].end():], tools):
+                    continue
+            # A tool version or an edition year can follow a complete date
+            # range. Keep the range available even when it isn't the last date.
+            span = next((m for m in reversed(matches) if m['range'] and not m['start'].isdigit()), None)
+            title = name
+            heading = '(' in line
+            if span:
+                before = name[:span.start()].rstrip().rstrip('|•').rstrip()
+                after = name[span.end():].strip()
+                # Test the lead-in before stripping dates, even if there
+                # is nothing after the range ("Analyzed Jan 2020 to Feb 2021").
+                lead = " ".join(before.split())
+                subject, _, verb = lead.rpartition(' ')
+                action, _, obj = lead.partition(' ')
+                starts_action = action.casefold() in actions and (not obj or obj[0].islower())
+                finite = verb in actions or verb in {
+                    'covers', 'spans', 'uses', 'includes', 'contains', 'covered', 'included', 'contained',
+                }
+                introduces_dates = re.search(r'\b(?:from|between|during|spanned|covering)$', lead, re.I)
+                prose = introduces_dates or starts_action or (subject and finite)
+                if lead and (heading or not prose) and self._project_metadata(after, tools):
+                    title = before
+                    heading = True
+                elif after and not prose and i + 1 < len(lines) and lines[i + 1].startswith(markers):
+                    # Keep "Will County" as a title. A lowercase auxiliary
+                    # can introduce any value, including a currency or percent.
+                    clause = re.match(r"(?:will|won['’]t|(?:is|are|was|were|has|have|had)(?:n['’]t)?)\s+\S", after)
+                    heading = heading or not (clause or name.endswith(('.', '!', '?')))
+
+            # A title with an embedded range may still have a separate date
+            # suffix, e.g. "Census Jan 2020 - Feb 2021 Trends (R) 2024".
+            if heading and title == name and matches and matches[-1] is not span:
+                last = matches[-1]
+                before = name[:last.start()].rstrip(' |•')
+                if before and self._project_metadata(name[last.end():], tools):
+                    title = before
+
+            action, _, obj = line.partition(' ')
+            starts_action = action.casefold() in actions
+            following = lines[i + 1] if i + 1 < len(lines) else ""
+            if not bullet and not matches and not heading and self._plain_project_title(line, following):
+                # Preserve an introductory action with a technology object
+                # ("Used AWS"). Between bullet lists the title starts a new entry.
+                # Match complete tool names at the start of a longer
+                # phrase, including multiword names and applicant skills.
+                phrase = " ".join(obj.casefold().split())
+                introductory = descriptions == [] and starts_action and (
+                    obj.partition(' ')[0].isupper()
+                    or phrase in tools
+                    or any(phrase.startswith(tool + " ") for tool in tools)
+                )
+                heading = not introductory
+
+            if not bullet and heading and title:
+                projects.append({"name": title, "description": "", "technologies": []})
+                descriptions = []
+            elif descriptions is not None:
+                # A wrapped bullet can continue on a separate PDF line.
+                # Keep explicit prose, but stop at an unknown heading.
+                continuation = line[0].islower() and not bullet and not span
+                detail = re.match(r'(?:summary|objective|profile):', line, re.I)
+                sentence = line.endswith(('.', '!', '?')) or starts_action
+                if continuation and descriptions:
+                    descriptions[-1] += " " + line
+                elif len(descriptions) >= 3 or not (bullet or span or detail or sentence or continuation):
+                    descriptions = None
+                    continue
+                else:
+                    descriptions.append(line[1:].strip() if bullet else line)
+                projects[-1]["description"] = " | ".join(descriptions)
+
         return projects
 
-    async def parse_resume(self, text: str) -> Dict[str, Any]:
-        """Parse resume text and extract structured data with high precision.
-        
-        Increased limit to 30,000 characters (~7500-10000 tokens) for full extraction.
-        """
-        
+    def _offline_resume_sections(self, text: str) -> Dict[str, list]:
+        """Keep local recovery within explicitly labelled sections."""
+        sections = {key: [] for key in ("skills", "projects", "experience", "education", "certifications")}
+        active = None
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        for index, line in enumerate(lines):
+            # DOCX extraction joins table cells with " | ". Only consume the
+            # first separator for a known heading, preserving lists and titles.
+            parts = re.split(r":(?: +\| )?| \| ", line.strip(), maxsplit=1)
+            label = " ".join(parts[0].casefold().split())
+            content = parts[1] if len(parts) > 1 else ""
+            if label in SKILL_HEADINGS:
+                active = "skills"
+            elif label in PROJECT_HEADINGS:
+                active = "projects"
+            elif label in WORK_HEADINGS:
+                active = "experience"
+            elif label in {"education", "certifications"}:
+                active = label
+            elif active == "projects" and label in {"summary", "objective", "profile"} and content.strip():
+                # A labelled project can stand alone. A project note must
+                # lead into a bullet or another heading, not a new section.
+                following = lines[index + 1] if index + 1 < len(lines) else ""
+                next_label = re.split(r":| \| ", following, maxsplit=1)[0].strip().casefold()
+                labelled_title = "(" in content or re.search(MONTH_YEAR, content, re.I)
+                after = lines[index + 2] if index + 2 < len(lines) else ""
+                next_project = (
+                    "(" in following or re.search(MONTH_YEAR, following, re.I)
+                    or self._plain_project_title(following, after)
+                )
+                labelled_next = next_label in {"summary", "objective", "profile"} and next_project
+                note = (
+                    sections["projects"] and not sections["projects"][-1].startswith(("•", "○", "-"))
+                    and (next_label not in SECTION_BOUNDARIES or labelled_next)
+                    and (following.startswith(("•", "○", "-")) or next_project)
+                )
+                if labelled_title or note:
+                    content = line
+                else:
+                    active = None
+            elif label in SECTION_BOUNDARIES or (label in STANDALONE_HEADINGS and not content.strip()):
+                active = None
+            else:
+                content = line
+            if active == "skills" and (
+                re.search(r'(?:https?://|www\.|[\w.+-]@[\w.-]+\.)', content, re.I)
+                or US_LOCATION.fullmatch(content.strip())
+            ):
+                active = None
+            if active and content.strip():
+                sections[active].append(content.strip())
+
+        skills = self._parse_skills("\n".join(sections["skills"]))
+        return {
+            "skills": skills,
+            "projects": self._parse_projects("\n".join(sections["projects"]), skills),
+            "experience": self._parse_experience("\n".join(sections["experience"])),
+            "education": self._parse_education("\n".join(sections["education"])),
+            "certifications": [line.lstrip("•○*- ") for line in sections["certifications"] if line.lstrip("•○*- ")],
+        }
+
+    def _resume_fields(self, data: Any, text: str) -> Dict[str, Any]:
+        """Keep usable profile fields without forwarding provider status or malformed entries."""
+        if not isinstance(data, dict) or data.get("error") or str(data.get("status")).lower() in {
+            "error", "failed", "failure", "partial", "incomplete",
+        }:
+            raise ValueError("Provider did not complete resume extraction")
+
+        def strings(items):
+            return [item for item in items if isinstance(item, str) and item.strip()]
+
+        scalars = {"name", "jobTitle", "title", "email", "phone", "location", "linkedin", "github", "website", "portfolio", "summary"}
+        records = {
+            "projects": {"name", "description", "url", "link", "technologies"},
+            "experience": {"company", "role", "title", "location", "duration", "description", "start_date", "end_date"},
+            "education": {"institution", "school", "degree", "field", "major", "graduation_year", "year", "gpa"},
+        }
+        aliases = {"startDate": "start_date", "endDate": "end_date"}
+        fields = {}
+        for key, value in data.items():
+            if key in scalars and isinstance(value, str) and value.strip():
+                fields[key] = value
+            elif key in {"skills", "certifications"} and isinstance(value, list):
+                fields[key] = strings(value)
+            elif key in records and isinstance(value, list):
+                rows = []
+                for item in value:
+                    if key == "projects" and isinstance(item, str) and item.strip():
+                        rows.append(item)
+                        continue
+                    if not isinstance(item, dict):
+                        continue
+                    row = {}
+                    for field, entry in item.items():
+                        field = aliases.get(field, field)
+                        if field not in records[key]:
+                            continue
+                        if field == "technologies":
+                            if isinstance(entry, list):
+                                row[field] = strings(entry)
+                        elif isinstance(entry, str):
+                            row[field] = entry if entry.strip() else ""
+                        elif field in {"graduation_year", "year", "gpa"} and type(entry) in (int, float):
+                            row[field] = str(entry)
+                    if any(row.values()):
+                        rows.append(row)
+                fields[key] = rows
+        if not any(fields.values()):
+            raise ValueError("No usable resume data")
+        # Preserve explicit empty lists. A missing section or one whose
+        # entries were all invalid can still be recovered from the upload.
+        recoverable = ("skills", "projects", "experience", "education", "certifications")
+        missing = [key for key in recoverable if not fields.get(key) and data.get(key) != []]
+        if missing:
+            local = self._offline_resume_sections(text)
+            for key in missing:
+                fields[key] = local[key]
+        if "title" in fields:
+            fields.setdefault("jobTitle", fields.pop("title"))
+        return fields
+
+    @staticmethod
+    def _header_name(lines: List[str]) -> str:
+        """Look for the name in contact cells before the résumé body."""
+        # A label may occupy its own table cell or follow the name in
+        # the same cell. Strip the whole label, including its modifiers.
+        contact_value = re.compile(
+            r"(?:^|\s)(?:https?://|www\.|github\.com/|linkedin\.com/|\S+@\S+|\+?\d[\d ().-]{6,})", re.I,
+        )
+        contact_label = re.compile(
+            r"(?:^|\s)(?:(?:home|work|office|personal|business|primary|secondary|cell|mobile)\s+)?"
+            r"(?:github|linkedin|e-?mail|website|portfolio|phone|cell|mobile|telephone|tel|contact|location)"
+            r"(?:\s+(?:address|number|no\.?|profile|link|url|page|details|info(?:rmation)?))?$", re.I,
+        )
+        labels = CONTACT_HEADINGS | {"full name", "name"}
+        for line in lines[:8]:
+            heading = " ".join(re.split(r"[:|]", line, maxsplit=1)[0].casefold().split())
+            if heading in BODY_HEADINGS or line.casefold() in STANDALONE_HEADINGS:
+                break
+            if heading in STANDALONE_HEADINGS and heading != "portfolio":
+                # An inline group such as "Languages: English | Marathi"
+                # can precede the name. Its values are not name candidates.
+                continue
+            for cell in re.split(r"[|•·\t]", line):
+                value = re.sub(r"^(?:full )?name\s*:\s*", "", cell.strip(), flags=re.I)
+                prefix = contact_value.split(value, maxsplit=1)[0].split(":", 1)[0].strip(" ,–—-#")
+                candidate = contact_label.sub("", prefix).strip(" ,–—-")
+                if not candidate or candidate.casefold() in labels or US_LOCATION.fullmatch(candidate):
+                    continue
+                if len(candidate) > 3 and not any(c.isdigit() for c in candidate[:5]):
+                    if not any(skip in candidate.lower() for skip in ['summary', 'skills', 'experience', 'resume', 'cv']):
+                        return candidate
+        return ""
+
+    @staticmethod
+    def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
+        """Clean the input and extract the same contact fields for both upload routes."""
         result = {
             "name": "",
             "jobTitle": "",
@@ -730,12 +1014,8 @@ Best regards,
         
         # HEURISTIC EXTRACTION (Safety Fallback)
         lines = [l.strip() for l in text.split('\n') if l.strip()]
-        for line in lines[:8]:
-            if '@' not in line and not any(c.isdigit() for c in line[:5]) and len(line) > 3:
-                if not any(skip in line.lower() for skip in ['summary', 'skills', 'experience', 'resume', 'cv']):
-                    result["name"] = line
-                    break
-        
+        result["name"] = AIService._header_name(lines)
+
         email_match = re.search(r'[\w\.\-\+]+@[\w\.\-]+\.\w+', text)
         if email_match: result["email"] = email_match.group()
         
@@ -766,6 +1046,11 @@ Best regards,
             loc_parts = [p for p in location_match.groups() if p]
             result["location"] = " ".join(loc_parts)
         
+        return text, result
+
+    async def parse_resume(self, text: str) -> Dict[str, Any]:
+        """Parse resume text, using local sections if the provider fails."""
+        text, result = self._resume_basics(text)
         # AI-POWERED EXTRACTION (Primary)
         if self.is_configured:
             try:
@@ -809,17 +1094,14 @@ RESUME TEXT:
                     else:
                         raise
                 
-                # Smart Merge Logic
-                for key, val in ai_result.items():
-                    if val:
-                        if key == "title":
-                            result["jobTitle"] = val
-                        else:
-                            result[key] = val
-                            
+                # The provider wrapper returns an error object on request failure.
+                ai_result = self._resume_fields(ai_result, text)
+                result.update(ai_result)
+                return result
             except Exception as e:
                 logger.warning(f"AI parsing failed, using heuristic results: {str(e)}")
 
+        result.update(self._offline_resume_sections(text))
         return result
         
     async def stream_parse_resume(self, text: str):
@@ -829,20 +1111,10 @@ RESUME TEXT:
         yield "data: " + json.dumps({"status": "extracting", "message": "Reading file content..."}) + "\n\n"
         await asyncio.sleep(0.1)
 
-        # 2. Heuristic extraction (fast)
-        result = {
-            "name": "", "jobTitle": "", "email": "", "phone": "", "linkedin": "",
-            "github": "", "website": "", "location": "", "summary": "",
-            "experience": [], "education": [], "skills": [], "projects": [], "certifications": []
-        }
-        
-        # Fast Link Extraction
-        email_match = re.search(r'[\w\.\-\+]++@[\w\.\-]+\.\w+', text)
-        if email_match: result["email"] = email_match.group()
-        
-        linkedin_match = re.search(r'linkedin\.com/in/([a-zA-Z0-9\-_]+)', text, re.I)
-        if linkedin_match: result["linkedin"] = linkedin_match.group(1)
-        
+        text, result = self._resume_basics(text)
+        if not self.is_configured:
+            result.update(self._offline_resume_sections(text))
+
         yield "data: " + json.dumps({"status": "heuristics", "data": result}) + "\n\n"
 
         # 3. AI Powered Streaming Extraction
@@ -867,10 +1139,17 @@ RESUME TEXT:
                 elif "```" in clean_json:
                     clean_json = clean_json.split("```")[1].split("```")[0].strip()
                 
-                final_ai_data = json.loads(clean_json)
-                yield "data: " + json.dumps({"status": "completed", "data": final_ai_data}) + "\n\n"
-            except Exception as e:
-                logger.error(f"Stream parsing final merge failed: {e}")
-                yield "data: " + json.dumps({"status": "error", "message": "Final merge failed, using partial data."}) + "\n\n"
+                final_ai_data = self._resume_fields(json.loads(clean_json), text)
+            except ValueError:
+                # A failed or interrupted stream may contain only an error object
+                # or a partial response. Never save it as the completed profile.
+                result.update(self._offline_resume_sections(text))
+                yield "data: " + json.dumps({"status": "completed", "data": result, "message": "Used local parsing."}) + "\n\n"
+            else:
+                # The editor saves the completed event, not the earlier
+                # heuristics preview. Keep local contacts when the provider
+                # returned only part of the profile or unusable scalars.
+                result.update(final_ai_data)
+                yield "data: " + json.dumps({"status": "completed", "data": result}) + "\n\n"
         else:
             yield "data: " + json.dumps({"status": "completed", "data": result, "message": "AI not configured, used heuristic parsing."}) + "\n\n"
