@@ -117,8 +117,11 @@ export default function DashboardPage() {
 
   const updateJobStatus = (jobId: string, status: JobStatus) => {
     const updated = updateStoredJobStatus(storedJobs, jobId, status);
+    if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated)) {
+      toast("Could not save tracker changes. Try again.", "error");
+      return;
+    }
     setStoredJobs(updated);
-    secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated);
     const labels = {
       analyzing: "Analyzing",
       resume_updated: "Resume Ready",
@@ -132,8 +135,11 @@ export default function DashboardPage() {
 
   const deleteTrackedJob = (jobId: string) => {
     const updated = removeStoredJob(storedJobs, jobId);
+    if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated)) {
+      toast("Could not save tracker changes. Try again.", "error");
+      return;
+    }
     setStoredJobs(updated);
-    secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated);
     toast("Job removed from tracking", "info");
   };
 

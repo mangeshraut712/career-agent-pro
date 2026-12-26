@@ -39,7 +39,7 @@ interface AnalyzedJob {
 
 interface AnalysisResultProps {
   job: AnalyzedJob;
-  onSave: () => void;
+  onSave: () => boolean;
 }
 
 function SafeExternalIconLink({ url }: { url: string }) {
@@ -81,6 +81,10 @@ function SafeExternalIconLink({ url }: { url: string }) {
 }
 
 export function AnalysisResult({ job, onSave }: AnalysisResultProps) {
+  const saveBeforeNavigation = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!onSave()) event.preventDefault();
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.98 }}
@@ -115,6 +119,7 @@ export function AnalysisResult({ job, onSave }: AnalysisResultProps) {
 
             <div className="flex gap-2">
               <AppleButton
+                aria-label="Save job"
                 onClick={onSave}
                 variant="secondary"
                 className="bg-white/50 backdrop-blur-sm border border-border/50 hover:bg-white shadow-sm h-12 w-12 p-0 flex items-center justify-center"
@@ -236,7 +241,7 @@ export function AnalysisResult({ job, onSave }: AnalysisResultProps) {
               <Link
                 href="/resumes"
                 className="flex-1 min-w-[200px]"
-                onClick={onSave}
+                onClick={saveBeforeNavigation}
               >
                 <AppleButton className="w-full h-14 bg-primary font-bold tracking-tight text-white gap-2 shadow-xl shadow-primary/20">
                   <Sparkles size={18} />
@@ -246,7 +251,7 @@ export function AnalysisResult({ job, onSave }: AnalysisResultProps) {
               <Link
                 href="/outreach"
                 className="flex-1 min-w-[200px]"
-                onClick={onSave}
+                onClick={saveBeforeNavigation}
               >
                 <AppleButton
                   variant="secondary"
@@ -259,7 +264,7 @@ export function AnalysisResult({ job, onSave }: AnalysisResultProps) {
               <Link
                 href="/fit-analysis"
                 className="flex-1 min-w-[200px]"
-                onClick={onSave}
+                onClick={saveBeforeNavigation}
               >
                 <AppleButton
                   variant="ghost"
