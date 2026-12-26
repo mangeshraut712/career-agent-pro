@@ -686,7 +686,7 @@ Best regards,
                 name = re.sub(r'\([^)]+\)', '', lines[i])
                 year = r'(?:19|20)\d{2}'
                 name = re.sub(
-                    rf'(?:{MONTH_YEAR}.*|\s+{year}(?:\s*[–-]\s*(?:{year}|Present|Current))?\s*)$',
+                    rf'(?:{MONTH_YEAR}.*|\s+{year}(?:\s*(?:[–—-]|\bto\b)\s*(?:{year}|Present|Current))?\s*)$',
                     '', name, flags=re.I,
                 )
                 proj["name"] = name.strip()
