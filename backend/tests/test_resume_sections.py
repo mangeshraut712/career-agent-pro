@@ -147,3 +147,22 @@ def test_inline_skill_category_does_not_end_section(monkeypatch):
     monkeypatch.setattr("main.ai_service.is_configured", False)
     data = upload("/parse-resume", "Skills\nTools: Docker\nLeadership: Mentoring\nProgramming: Go")
     assert data["skills"] == ["Docker", "Mentoring", "Go"]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_inline_education_and_employment_do_not_become_skills_or_projects(monkeypatch, endpoint):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    data = upload(endpoint, """Alex Example
+Skills: Go, C
+Languages: Python, R
+Leadership: Mentoring
+Education: Example University (MS)
+Coursework: Economics
+Projects: Portfolio: Transit Map (Go)
+• Experience: Built a route picker
+Work Experience: Example Agency (Boston) 2025
+Analyst (Remote) 2024
+""")
+    assert data["skills"] == ["Go", "C", "Python", "R", "Mentoring"]
+    assert [p["name"] for p in data["projects"]] == ["Portfolio: Transit Map"]
+    assert data["projects"][0]["description"] == "Experience: Built a route picker"

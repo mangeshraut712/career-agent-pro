@@ -672,56 +672,76 @@ Best regards,
         
         year = r'(?:19|20)\d{2}'
         separator = r'\s*(?:[–—-]|\bto\b)\s*'
-        range_end = rf'(?:{MONTH_YEAR}|{year}\b|(?:Present|Current|Now)\b|\d{{2}}\b)'
+        range_end = rf'(?:{MONTH_YEAR}|{year}\b|(?:Present|Current|Now)\b|\d{{2}}\b(?!%))'
         month_range = re.compile(rf'{MONTH_YEAR}{separator}{range_end}', re.I)
-        # A divider alone is ambiguous ("Season 2021 | Results Explorer").
-        # Only strip dates at the end or before recognizable trailing metadata.
-        metadata = (
-            r'(?:[|•]\s*)?(?:remote|hybrid|on-site|(?:tech stack|tools|technologies):.+)'
-            r'|[|•]\s*[^,|•]+,[^|•]+'
-        )
-        ending = rf'[.,;:]?\s*(?:{metadata})?$'
-        dated_heading = re.compile(
-            rf'{month_range.pattern}(?:{ending}|,\s+(?-i:[A-Z][\w.-]*(?: [A-Z][\w.-]*)*)$)'
-            rf'|{MONTH_YEAR}{separator}(?:Present|Current|Now)\s*[|•]\s*\S+$', re.I,
-        )
+        # Single dates are weaker evidence. Keep "Season 2021 | Results".
         date_suffix = re.compile(
-            rf'(?:{MONTH_YEAR}|\s+{year}(?:{separator}{range_end})?){ending}', re.I,
+            rf'(?:{MONTH_YEAR}|\s+{year}(?:{separator}{range_end})?)'
+            r'[.,;:]?\s*(?:(?:[|•]\s*)?(?:remote|hybrid|on-site))?$', re.I,
         )
-
+        location = re.compile(r",?\s*[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)*(?:,\s*[A-Z]{2})?")
+        markers = ('○', '•', '-')
         descriptions = []
-        for line in lines:
+        for i, line in enumerate(lines):
             if line.lower() == 'remote':
                 continue
-            bullet = line.startswith(('○', '•', '-'))
+            bullet = line.startswith(markers)
             name = re.sub(r'\([^)]+\)', '', line).strip()
-            dates = dated_heading.search(name)
-            if not bullet and (dates or '(' in line):
-                dates = dates or date_suffix.search(name)
-                title = (name[:dates.start()] if dates else name).strip()
-                if title:
-                    projects.append({"name": title, "description": "", "technologies": []})
-                    descriptions = []
-            elif projects and (bullet or month_range.search(line)):
-                if len(descriptions) < 3:
-                    descriptions.append(line[1:].strip() if bullet else line)
-                    projects[-1]["description"] = " | ".join(descriptions)
+            # Inspect the final range so an earlier date inside the title survives.
+            ranges = list(month_range.finditer(name))
+            dates = ranges[-1] if ranges else None
+            title = name
+            heading = '(' in line
+            if dates:
+                before = name[:dates.start()].rstrip(' |•')
+                after = name[dates.end():].strip()
+                metadata = (
+                    not after.strip('.,;:')
+                    or after.startswith(('|', '•'))
+                    or after.casefold() in {'remote', 'hybrid', 'on-site'}
+                    or re.match(r'(?:tech stack|tools|technologies):', after, re.I)
+                    or (',' in after and location.fullmatch(after))
+                )
+                if before and metadata:
+                    title = before
+                    heading = True
+                elif after:
+                    # Look ahead for a new project's bullets, but keep complete
+                    # prose sentences with the previous project.
+                    has_bullets = i + 1 < len(lines) and lines[i + 1].startswith(markers)
+                    heading = heading or (has_bullets and not name.endswith(('.', '!', '?')))
+            if heading and title == name:
+                # An embedded month range may be followed by a separate date.
+                suffix = date_suffix.search(name, dates.end() if dates else 0)
+                if suffix:
+                    title = name[:suffix.start()].rstrip(' |•')
+
+            if not bullet and heading and title:
+                projects.append({"name": title, "description": "", "technologies": []})
+                descriptions = []
+            elif projects and (bullet or dates) and len(descriptions) < 3:
+                descriptions.append(line[1:].strip() if bullet else line)
+                projects[-1]["description"] = " | ".join(descriptions)
 
         return projects
 
     def _offline_resume_sections(self, text: str) -> Dict[str, list]:
         """Restrict local parsing to explicitly labelled skills and projects."""
         sections = {"skills": [], "projects": []}
+        # Standalone labels always end a section. Inline labels can also be
+        # skill groups ("Languages: Go") or project names ("Portfolio: Map").
+        standalone = {
+            "summary", "objective", "profile", "portfolio", "leadership",
+            "achievements", "training", "languages", "awards", "publications",
+            "interests", "volunteering", "honors",
+        }
         boundaries = {
-            "summary", "professional summary", "objective", "profile", "contact",
-            "contact information", "contact details", "contact info", "personal details",
-            "email", "phone", "linkedin", "portfolio", "website",
-            "experience", "professional experience", "work experience", "employment",
-            "work history", "employment history", "education", "certifications",
-            "awards", "publications", "volunteering", "interests", "references",
-            "leadership", "achievements", "internships", "training", "honors",
-            "languages", "relevant experience", "volunteer experience",
-            "professional background", "additional information", "location",
+            "professional summary", "contact", "contact information", "contact details",
+            "contact info", "personal details", "email", "phone", "linkedin", "website",
+            "location", "address", "experience", "professional experience", "work experience",
+            "relevant experience", "volunteer experience", "professional background",
+            "employment", "work history", "employment history", "education", "certifications",
+            "internships", "references", "additional information",
         }
         active = None
         for line in text.splitlines():
@@ -731,13 +751,12 @@ Best regards,
                 active = "skills"
             elif label in {"projects", "selected projects", "personal projects", "academic projects"}:
                 active = "projects"
-            elif label in boundaries and not content.strip():
+            elif label in boundaries or (label in standalone and not content.strip()):
                 active = None
             else:
                 content = line
             if active == "skills" and (
-                label in {"email", "phone", "location", "linkedin", "website", "address"}
-                or re.search(r'(?:https?://|www\.|[\w.+-]@[\w.-]+\.)', content, re.I)
+                re.search(r'(?:https?://|www\.|[\w.+-]@[\w.-]+\.)', content, re.I)
                 or re.fullmatch(
                     r'[A-Z][a-z]+(?: [A-Z][a-z]+)*,\s*'
                     r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|'

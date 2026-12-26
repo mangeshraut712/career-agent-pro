@@ -225,3 +225,28 @@ def test_date_range_in_project_prose_is_not_a_second_heading(service):
     projects = service._parse_projects(text)
     assert [p["name"] for p in projects] == ["Transit Map"]
     assert projects[0]["description"] == "Used data from Jan 2022 to May 2023 for route planning."
+
+
+@pytest.mark.parametrize("header, name", [
+    ("Map Jan 2024 - May 2025 | Go", "Map"),
+    ("Map Jan 2024 - Present • Google Cloud", "Map"),
+    ("Map (Python) Jan 2024 - May 2025 Boston, MA", "Map"),
+    ("Map Jan 2024 to Current, San Jose, CA", "Map"),
+    ("Map | Jan 2024 - May 2025 | TypeScript", "Map"),
+    ("Census Jan 2020 – Feb 2021 Trends", "Census Jan 2020 – Feb 2021 Trends"),
+    ("Jan 2020 – Feb 2021 Dashboard", "Jan 2020 – Feb 2021 Dashboard"),
+    ("Census Jan 2020 – Feb 2021 Trends (R) 2024", "Census Jan 2020 – Feb 2021 Trends"),
+])
+def test_dated_project_keeps_its_own_bullets(service, header, name):
+    projects = service._parse_projects(f"First (R)\n• First result\n{header}\n• Second result")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", "First result"),
+        (name, "Second result"),
+    ]
+
+
+def test_dated_sentence_before_a_bullet_stays_with_its_project(service):
+    text = "Maps (R)\nUsed data from Jan 2024 to May 2025 for planning.\n• Built the index"
+    projects = service._parse_projects(text)
+    assert [p["name"] for p in projects] == ["Maps"]
+    assert projects[0]["description"].endswith("for planning. | Built the index")
