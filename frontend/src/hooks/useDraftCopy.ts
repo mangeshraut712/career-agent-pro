@@ -16,11 +16,16 @@ export function useDraftCopy(text: string) {
     };
   }, [text]);
 
-  async function copy() {
-    const id = Symbol();
-    attempt.current = id;
+  function resetCopy() {
+    attempt.current = null;
     window.clearTimeout(timer.current);
     setCopied(false);
+  }
+
+  async function copy() {
+    resetCopy();
+    const id = Symbol();
+    attempt.current = id;
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -38,5 +43,5 @@ export function useDraftCopy(text: string) {
     timer.current = window.setTimeout(() => setCopied(false), 2000);
   }
 
-  return { copy, copied };
+  return { copy, copied, resetCopy };
 }

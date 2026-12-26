@@ -79,7 +79,7 @@ export default function CommunicationPage() {
   const [messageType, setMessageType] = useState<MessageType>("cover_letter");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedContent, setGeneratedContent] = useState("");
-  const { copy, copied } = useDraftCopy(generatedContent);
+  const { copy, copied, resetCopy } = useDraftCopy(generatedContent);
   const { currentJob, profile } = useAppData();
 
   const generateMessage = async () => {
@@ -88,6 +88,7 @@ export default function CommunicationPage() {
       return;
     }
 
+    resetCopy();
     setIsGenerating(true);
     try {
       const resumePayload = {
@@ -333,7 +334,7 @@ ${name}`,
                     </div>
                   </div>
 
-                  {generatedContent && (
+                  {generatedContent && !isGenerating && (
                     <div className="flex gap-3">
                       <AppleButton
                         variant="secondary"
@@ -441,7 +442,7 @@ ${name}`,
                 </div>
 
                 {/* Status Bar */}
-                {generatedContent && (
+                {generatedContent && !isGenerating && (
                   <div className="px-8 py-5 border-t border-border/20 bg-secondary/5 flex items-center justify-between">
                     <div className="flex items-center gap-6">
                       <div className="flex items-center gap-2">

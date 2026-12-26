@@ -158,3 +158,31 @@ it("shows the editable fallback as soon as Copy Source is offered", async () => 
     log.mockRestore();
   }
 });
+
+it.each(["success", "failure"])(
+  "retires a pending copy %s when regeneration starts",
+  async (outcome) => {
+    await openDraft("communication");
+    let settle!: () => void;
+    writeText.mockReturnValueOnce(
+      new Promise<void>((resolve, reject) => {
+        settle = outcome === "success" ? resolve : () => reject(denial);
+      }),
+    );
+    copy();
+    let replace!: () => void;
+    post.mockReturnValueOnce(
+      new Promise((resolve) => {
+        replace = () => resolve({ data: { content: "Replacement" } });
+      }),
+    );
+    fireEvent.click(button(/re-synthesize/i));
+    await act(async () => settle());
+    expect(toast).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /copy source/i })).toBeNull();
+    await act(async () => replace());
+    await screen.findByDisplayValue("Replacement");
+    await act(async () => copy());
+    expect(writeText).toHaveBeenLastCalledWith("Replacement");
+  },
+);

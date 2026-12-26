@@ -80,7 +80,7 @@ export default function OutreachStrategyPage() {
   const [strategy, setStrategy] = useState<OutreachStrategy | null>(null);
   const [selectedMessage, setSelectedMessage] =
     useState<OutreachMessage | null>(null);
-  const { copy, copied } = useDraftCopy(
+  const { copy, copied, resetCopy } = useDraftCopy(
     selectedMessage?.subject
       ? `Subject: ${selectedMessage.subject}\n\n${selectedMessage.message}`
       : (selectedMessage?.message ?? ""),
@@ -92,6 +92,7 @@ export default function OutreachStrategyPage() {
       return;
     }
 
+    resetCopy();
     setIsGenerating(true);
     setStrategy(null);
     setSelectedMessage(null);
