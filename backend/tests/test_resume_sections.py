@@ -333,3 +333,47 @@ def test_supported_project_and_portfolio_aliases_survive_validation(monkeypatch,
     data = upload(endpoint, RESUME)
     assert data["portfolio"] == payload["portfolio"]
     assert data["projects"] == payload["projects"]
+
+
+@pytest.mark.parametrize("label", ["Summary", "Objective", "Profile"])
+def test_inline_project_detail_keeps_following_projects(monkeypatch, label):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    text = f"Alex Example\nProjects\nMap (Go)\n{label}: Regional trends\n• Added routes\nAtlas (R)\n• Forecast"
+    data = upload("/parse-resume", text)
+    assert [(p["name"], p["description"]) for p in data["projects"]] == [
+        ("Map", f"{label}: Regional trends | Added routes"), ("Atlas", "Forecast"),
+    ]
+
+
+def test_inline_profile_project_name_is_preserved(monkeypatch):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    data = upload("/parse-resume", "Alex Example\nProjects\nProfile: Career Map (Go)\n• Added routes")
+    assert data["projects"][0]["name"] == "Profile: Career Map"
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_partial_provider_profile_keeps_well_formed_fields(monkeypatch, endpoint):
+    payload = {
+        "phone": None, "summary": "Cartographer", "skills": ["R", 42, None],
+        "experience": [{"company": "Example", "duration": None, "startDate": "2023", "id": "p1"}, None],
+        "education": [{"degree": "MS", "graduation_year": 2024}],
+        "certifications": [None, "Mapping"], "metadata": {"source": "fixture"},
+    }
+
+    async def completion(*args, **kwargs):
+        return json.dumps(payload)
+
+    async def stream(*args, **kwargs):
+        yield json.dumps(payload)
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", completion)
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    data = upload(endpoint, RESUME)
+    assert data["summary"] == "Cartographer"
+    assert data["skills"] == ["R"]
+    assert data["experience"][0]["company"] == "Example"
+    assert data["experience"][0]["start_date"] == "2023"
+    assert data["education"][0]["graduation_year"] == "2024"
+    assert data["certifications"] == ["Mapping"]
+    assert "metadata" not in data

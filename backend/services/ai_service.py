@@ -762,11 +762,19 @@ Best regards,
             if not bullet and heading and title:
                 projects.append({"name": title, "description": "", "technologies": []})
                 descriptions = []
-            elif not bullet and not span:
-                # An unrecognized line breaks the contiguous description.
-                descriptions = None
-            elif descriptions is not None and len(descriptions) < 3:
-                descriptions.append(line[1:].strip() if bullet else line)
+            elif descriptions is not None:
+                # A wrapped bullet can continue on a separate PDF line.
+                # Keep explicit prose, but stop at an unknown heading.
+                continuation = line[0].islower() and not bullet and not span
+                detail = re.match(r'(?:summary|objective|profile):', line, re.I)
+                sentence = line.endswith(('.', '!', '?')) or line.partition(' ')[0].casefold() in actions
+                if continuation and descriptions:
+                    descriptions[-1] += " " + line
+                elif len(descriptions) >= 3 or not (bullet or span or detail or sentence or continuation):
+                    descriptions = None
+                    continue
+                else:
+                    descriptions.append(line[1:].strip() if bullet else line)
                 projects[-1]["description"] = " | ".join(descriptions)
 
         return projects
@@ -800,6 +808,8 @@ Best regards,
                 active = "skills"
             elif label in {"projects", "selected projects", "personal projects", "academic projects"}:
                 active = "projects"
+            elif active == "projects" and label in {"summary", "objective", "profile"} and content.strip():
+                content = line
             elif label in boundaries or (label in standalone and not content.strip()):
                 active = None
             else:
@@ -824,10 +834,15 @@ Best regards,
         }
 
     @staticmethod
-    def _usable_resume_response(data: Any) -> bool:
-        """Reject provider errors and blank copies of the prompt's JSON template."""
-        if not isinstance(data, dict):
-            return False
+    def _resume_fields(data: Any) -> Dict[str, Any]:
+        """Keep usable profile fields without forwarding provider status or malformed entries."""
+        if not isinstance(data, dict) or data.get("error") or str(data.get("status")).lower() in {
+            "error", "failed", "failure", "partial", "incomplete",
+        }:
+            raise ValueError("Provider did not complete resume extraction")
+
+        def strings(items):
+            return [item for item in items if isinstance(item, str) and item.strip()]
 
         scalars = {"name", "jobTitle", "title", "email", "phone", "location", "linkedin", "github", "website", "portfolio", "summary"}
         records = {
@@ -835,30 +850,39 @@ Best regards,
             "experience": {"company", "role", "title", "location", "duration", "description", "start_date", "end_date"},
             "education": {"institution", "school", "degree", "field", "major", "graduation_year", "year", "gpa"},
         }
-        values = []
+        aliases = {"startDate": "start_date", "endDate": "end_date"}
+        fields = {}
         for key, value in data.items():
-            if key in scalars:
-                values.append(value)
+            if key in scalars and isinstance(value, str) and value.strip():
+                fields[key] = value
             elif key in {"skills", "certifications"} and isinstance(value, list):
-                values.extend(value)
+                fields[key] = strings(value)
             elif key in records and isinstance(value, list):
+                rows = []
                 for item in value:
-                    # ProfileData also accepts a project represented by its name.
-                    if key == "projects" and isinstance(item, str):
-                        values.append(item)
+                    if key == "projects" and isinstance(item, str) and item.strip():
+                        rows.append(item)
                         continue
-                    if not isinstance(item, dict) or not item.keys() <= records[key]:
-                        return False
+                    if not isinstance(item, dict):
+                        continue
+                    row = {}
                     for field, entry in item.items():
+                        field = aliases.get(field, field)
+                        if field not in records[key]:
+                            continue
                         if field == "technologies":
-                            if not isinstance(entry, list):
-                                return False
-                            values.extend(entry)
-                        else:
-                            values.append(entry)
-            else:
-                return False
-        return all(isinstance(v, str) for v in values) and any(v.strip() for v in values)
+                            if isinstance(entry, list):
+                                row[field] = strings(entry)
+                        elif isinstance(entry, str):
+                            row[field] = entry if entry.strip() else ""
+                        elif field in {"graduation_year", "year", "gpa"} and type(entry) in (int, float):
+                            row[field] = str(entry)
+                    if any(row.values()):
+                        rows.append(row)
+                fields[key] = rows
+        if not any(fields.values()):
+            raise ValueError("No usable resume data")
+        return fields
 
     @staticmethod
     def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
@@ -973,8 +997,7 @@ RESUME TEXT:
                         raise
                 
                 # The provider wrapper returns an error object on request failure.
-                if not self._usable_resume_response(ai_result):
-                    raise ValueError("No usable resume data")
+                ai_result = self._resume_fields(ai_result)
                 # Smart Merge Logic
                 for key, val in ai_result.items():
                     if val:
@@ -1024,9 +1047,7 @@ RESUME TEXT:
                 elif "```" in clean_json:
                     clean_json = clean_json.split("```")[1].split("```")[0].strip()
                 
-                final_ai_data = json.loads(clean_json)
-                if not self._usable_resume_response(final_ai_data):
-                    raise ValueError("No usable resume data")
+                final_ai_data = self._resume_fields(json.loads(clean_json))
             except ValueError:
                 # A failed or interrupted stream may contain only an error object
                 # or a partial response. Never save it as the completed profile.

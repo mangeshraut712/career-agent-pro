@@ -363,3 +363,21 @@ def test_action_word_can_start_a_dated_title(service):
 def test_grouped_skill_categories_and_list_markers(service):
     skills = service._parse_skills("Languages, Frameworks: Python, Go\n- C++\n○ R\n• Qt, Tools: Docker")
     assert skills == ["Python", "Go", "C++", "R", "Qt", "Docker"]
+
+
+@pytest.mark.parametrize("line, expected", [
+    ("• Built dashboards\nfor regional teams", "Built dashboards for regional teams"),
+    ("An interactive map for local teams.", "An interactive map for local teams."),
+    ("Built a searchable index", "Built a searchable index"),
+])
+def test_wrapped_project_prose_keeps_later_bullets(service, line, expected):
+    projects = service._parse_projects(f"First (Go)\n{line}\n• Published results")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", f"{expected} | Published results"),
+    ]
+
+
+def test_wrapping_an_omitted_bullet_does_not_change_the_last_kept_bullet(service):
+    text = "First (Go)\n• One\n• Two\n• Three\n• Four\ncontinued on the next line\nSecond (R)\n• Five"
+    projects = service._parse_projects(text)
+    assert [p["description"] for p in projects] == ["One | Two | Three", "Five"]
