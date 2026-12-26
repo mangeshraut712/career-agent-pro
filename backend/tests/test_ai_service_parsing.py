@@ -135,6 +135,10 @@ def test_project_names_keep_words_before_a_year(service):
     assert projects[1]["description"] == "Shipped streaming API"
 
 
+def test_monthly_progress_note_is_not_a_project_heading(service):
+    assert service._parse_projects("Reported Jan 2024 - 20% improvement") == []
+
+
 @pytest.mark.parametrize("heading, expected", [
     ("2048 Game (JavaScript)", "2048 Game"),
     ("World 2024 Cup (Go)", "World 2024 Cup"),
@@ -155,6 +159,12 @@ def test_project_names_keep_words_before_a_year(service):
     ("World 2024 Tour (C)", "World 2024 Tour"),
     ("Widget (C) 2021 - Present", "Widget"),
     ("Widget Sept. 2021 – October 2022", "Widget"),
+    ("May 2024 Election Map (Python)", "May 2024 Election Map"),
+    ("Atlas Jan 2023 Forecast (R) 2024", "Atlas Jan 2023 Forecast"),
+    ("March 2020 Archive (Go) Jan 2021 - Current", "March 2020 Archive"),
+    ("Chat Builder Jan 2024 — Present", "Chat Builder"),
+    ("Chat Builder Jan 2024 to Feb. 2025", "Chat Builder"),
+    ("Widget (C) Sept. 2021 – 2022.", "Widget"),
     ("Project 2048 (C) 2023", "Project 2048"),
 ])
 def test_project_dates_preserve_title_numbers(service, heading, expected):

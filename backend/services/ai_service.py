@@ -673,27 +673,28 @@ Best regards,
         projects = []
         lines = [l.strip() for l in text.split('\n') if l.strip()]
         
+        year = r'(?:19|20)\d{2}'
+        # Keep dates inside titles. Only a range end may use an abbreviated year.
+        range_end = rf'(?:{MONTH_YEAR}|{year}|\d{{2}}|Present|Current)'
+        range_tail = rf'\s*(?:[–—-]|\bto\b)\s*{range_end}'
+        ending = r'[.,;:]?\s*$'
+        month_range = re.compile(rf'{MONTH_YEAR}{range_tail}{ending}', re.I)
+        date_suffix = re.compile(
+            rf'(?:{MONTH_YEAR}|\s+{year})(?:{range_tail})?{ending}', re.I,
+        )
+
         i = 0
         while i < len(lines):
             if lines[i].lower() == 'remote':
                 i += 1
                 continue
             
-            date_match = re.search(rf'({MONTH_YEAR})\s*[–-]\s*({MONTH_YEAR}|Present|Current)', lines[i], re.I)
-            if date_match or '(' in lines[i]:
+            if month_range.search(lines[i]) or '(' in lines[i]:
                 proj = {"name": "", "description": "", "technologies": []}
                 
                 name = re.sub(r'\([^)]+\)', '', lines[i])
-                year = r'(?:19|20)\d{2}'
-                # Only a range end can be abbreviated (2021-22). Keep dates inside titles.
-                range_end = rf'(?:{year}|\d{{2}}|Present|Current)'
-                year_range = rf'{year}(?:\s*(?:[–—-]|\bto\b)\s*{range_end})?'
-                name = re.sub(
-                    rf'(?:{MONTH_YEAR}.*|\s+{year_range}[.,;:]?\s*)$',
-                    '', name, flags=re.I,
-                )
-                proj["name"] = name.strip()
-                
+                proj["name"] = date_suffix.sub('', name).strip()
+
                 bullets = []
                 i += 1
                 while i < len(lines) and (lines[i].startswith('○') or lines[i].startswith('•') or lines[i].startswith('-')):
