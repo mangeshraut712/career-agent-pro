@@ -262,7 +262,7 @@ graph LR
 3. Select "Cover Letter" type
 4. Click "Generate with AI"
 5. Review AI-generated letter
-6. Choose **Copy Source** to copy the draft. If the browser blocks clipboard access, select the text and copy it manually or retry.
+6. Choose **Copy Source** to copy the draft. Switching message types clears the draft and cancels any pending request in the editor. If the browser blocks clipboard access, select the text and copy it manually or retry.
 
 ### 3. Outreach Strategy
 

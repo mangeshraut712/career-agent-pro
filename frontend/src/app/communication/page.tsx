@@ -1,7 +1,7 @@
 "use client";
 
 import { FADE_IN } from "@/lib/animations";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Mail,
@@ -82,12 +82,18 @@ export default function CommunicationPage() {
   const { copy, copied, resetCopy } = useDraftCopy(generatedContent);
   const { currentJob, profile } = useAppData();
 
+  const generation = useRef<AbortController | null>(null);
+  useEffect(() => () => generation.current?.abort(), []);
+
   const generateMessage = async () => {
     if (!currentJob) {
       toast("Select a target job first", "error");
       return;
     }
 
+    generation.current?.abort();
+    const request = new AbortController();
+    generation.current = request;
     resetCopy();
     setIsGenerating(true);
     try {
@@ -109,11 +115,16 @@ export default function CommunicationPage() {
       };
 
       if (messageType === "cover_letter") {
-        const response = await axios.post(`${API_URL}/generate-cover-letter`, {
-          resume_data: resumePayload,
-          job_description: jobPayload,
-          template_type: "apply_pilot",
-        });
+        const response = await axios.post(
+          `${API_URL}/generate-cover-letter`,
+          {
+            resume_data: resumePayload,
+            job_description: jobPayload,
+            template_type: "apply_pilot",
+          },
+          { signal: request.signal },
+        );
+        if (request.signal.aborted) return;
         setGeneratedContent(
           response.data.content || "Generating localized narrative...",
         );
@@ -124,15 +135,21 @@ export default function CommunicationPage() {
           linkedin: "linkedin_message",
           follow_up: "follow_up",
         };
-        const response = await axios.post(`${API_URL}/generate-communication`, {
-          resume_data: resumePayload,
-          job_description: jobPayload,
-          type: typeMap[messageType],
-        });
+        const response = await axios.post(
+          `${API_URL}/generate-communication`,
+          {
+            resume_data: resumePayload,
+            job_description: jobPayload,
+            type: typeMap[messageType],
+          },
+          { signal: request.signal },
+        );
+        if (request.signal.aborted) return;
         setGeneratedContent(response.data.content);
       }
       toast("Protocol Generated.", "success");
     } catch (error: unknown) {
+      if (request.signal.aborted) return;
       console.error("Generation error:", error);
       // Use fallback templates when AI fails
       const name = profile?.name || "Your Name";
@@ -181,7 +198,10 @@ ${name}`,
         "info",
       );
     } finally {
-      setIsGenerating(false);
+      if (generation.current === request) {
+        generation.current = null;
+        setIsGenerating(false);
+      }
     }
   };
 
@@ -202,7 +222,8 @@ ${name}`,
             Message <span className="text-purple-500">drafts</span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            Choose a job and a message type. Check the details before sending your draft.
+            Choose a job and a message type. Check the details before sending
+            your draft.
           </p>
         </motion.div>
 
@@ -227,6 +248,11 @@ ${name}`,
                         whileHover={{ x: 6, scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
                         onClick={() => {
+                          if (isActive) return;
+                          generation.current?.abort();
+                          generation.current = null;
+                          setIsGenerating(false);
+                          resetCopy();
                           setMessageType(type);
                           setGeneratedContent("");
                         }}

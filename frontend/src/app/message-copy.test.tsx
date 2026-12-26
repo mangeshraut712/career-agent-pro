@@ -186,3 +186,31 @@ it.each(["success", "failure"])(
     expect(writeText).toHaveBeenLastCalledWith("Replacement");
   },
 );
+
+it.each(["success", "failure"])(
+  "does not offer the previous template for copying after a late %s",
+  async (outcome) => {
+    await openDraft("communication");
+    let finish!: () => void;
+    post.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        finish = () =>
+          outcome === "success"
+            ? resolve({ data: { content: "Old letter" } })
+            : reject(new Error("Offline"));
+      }),
+    );
+    fireEvent.click(button(/re-synthesize/i));
+    fireEvent.click(button(/direct outreach/i));
+    await act(async () => finish());
+    expect(screen.queryByRole("button", { name: /copy source/i })).toBeNull();
+    expect(toast).not.toHaveBeenCalled();
+    post.mockResolvedValueOnce({ data: { content: "New email" } });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /initialize studio/i }),
+    );
+    await screen.findByDisplayValue("New email");
+    await act(async () => copy());
+    expect(writeText).toHaveBeenCalledWith("New email");
+  },
+);
