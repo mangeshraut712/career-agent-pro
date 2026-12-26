@@ -31,7 +31,9 @@ export interface TrackedJobView {
   createdAt: string;
 }
 
-export function withStableIds(jobs: StoredAnalyzedJob[]): StoredAnalyzedJob[] {
+export function withStableIds<T extends object>(
+  jobs: (T & { id?: string })[],
+) {
   // Reserve all saved IDs before assigning any missing or duplicate ones.
   const reserved = new Set(jobs.flatMap((job) => (job.id ? [job.id] : [])));
   const seen = new Set<string>();

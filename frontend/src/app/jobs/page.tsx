@@ -19,7 +19,7 @@ import API_URL from "@/lib/api";
 import Link from "next/link";
 import { secureGet, secureSet } from "@/lib/secureStorage";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { upsertAnalyzedJob } from "@/lib/trackedJobs";
+import { upsertAnalyzedJob, withStableIds } from "@/lib/trackedJobs";
 import { JobScanner } from "@/components/jobs/JobScanner";
 import { AnalysisResult } from "@/components/jobs/AnalysisResult";
 import { calculateMatchScore } from "@/lib/matchScore";
@@ -69,7 +69,7 @@ export default function AnalyzeJobPage() {
     const loadData = () => {
       try {
         const jobs = secureGet<AnalyzedJob[]>(STORAGE_KEYS.ANALYZED_JOBS);
-        if (jobs) setSavedJobs(jobs);
+        if (Array.isArray(jobs)) setSavedJobs(withStableIds(jobs));
 
         const p = secureGet<UserProfile>(STORAGE_KEYS.PROFILE);
         if (p) setProfile(p);
@@ -173,18 +173,28 @@ export default function AnalyzeJobPage() {
   };
 
   const saveCurrentJob = () => {
-    if (!currentJob) return;
+    if (!currentJob) return false;
     const updatedJobs = upsertAnalyzedJob(savedJobs, currentJob);
+    if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updatedJobs)) {
+      toast("Could not save this job to your tracker. Try again.", "error");
+      return false;
+    }
     setSavedJobs(updatedJobs);
-    secureSet(STORAGE_KEYS.ANALYZED_JOBS, updatedJobs);
-    secureSet(STORAGE_KEYS.CURRENT_JOB_FOR_RESUME, currentJob);
+    if (!secureSet(STORAGE_KEYS.CURRENT_JOB_FOR_RESUME, currentJob)) {
+      toast("Job saved to tracker, but could not set the target role. Try again.", "error");
+      return false;
+    }
     toast("Job saved to your tracker", "success");
+    return true;
   };
 
   const deleteJob = (jobId: string) => {
     const updatedJobs = savedJobs.filter((j) => j.id !== jobId);
+    if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updatedJobs)) {
+      toast("Could not remove this job. Try again.", "error");
+      return;
+    }
     setSavedJobs(updatedJobs);
-    secureSet(STORAGE_KEYS.ANALYZED_JOBS, updatedJobs);
     if (currentJob?.id === jobId) setCurrentJob(null);
     toast("Job removed", "info");
   };
