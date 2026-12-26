@@ -723,17 +723,20 @@ Best regards,
                     title = before
                     heading = True
                 elif after and i + 1 < len(lines) and lines[i + 1].startswith(markers):
-                    # A following bullet also occurs after a description.
-                    # Check the whole lead-in for verbs, including those
-                    # following a subject, without requiring a capitalized tail.
-                    predicate = any(word.casefold() in actions for word in before.split())
-                    date_verb = re.search(
-                        r'\b(?:covers?|spans?|uses?|includes?|contains?|covered|included|contained)$',
-                        before,
-                        re.I,
+                    # A word inside a title ("Community Built Atlas") is
+                    # not enough to establish a predicate. Look for an
+                    # opening action, a subject followed by a finite verb
+                    # at the date boundary, or a clause after the dates.
+                    subject, _, verb = before.rpartition(' ')
+                    starts_action = before.partition(' ')[0].casefold() in actions
+                    finite = verb in actions or verb in {
+                        'covers', 'spans', 'uses', 'includes', 'contains', 'covered', 'included', 'contained',
+                    }
+                    clause = re.match(r'(?:is|are|was|were|has|have|had|will)\s+[a-z]', after)
+                    prose = (
+                        introduces_dates or starts_action or (subject and finite)
+                        or clause or name.endswith(('.', '!', '?'))
                     )
-                    auxiliary = re.match(r'(?:is|are|was|were|has|have|had|will)\b', after, re.I)
-                    prose = introduces_dates or predicate or date_verb or auxiliary or name.endswith(('.', '!', '?'))
                     heading = heading or not prose
 
             # A title with an embedded range may still have a separate date

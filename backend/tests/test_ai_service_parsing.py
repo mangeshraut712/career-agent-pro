@@ -307,3 +307,20 @@ def test_later_year_does_not_hide_a_range_in_project_prose(service):
     assert [(p["name"], p["description"]) for p in projects] == [
         ("Maps", f"{note} | Built an index"),
     ]
+
+
+@pytest.mark.parametrize("prefix, subtitle", [
+    ("Student Led", "regional outcomes"),
+    ("Community Built Atlas", "local trends"),
+    ("Land Use", "regional maps"),
+    ("Insurance Cover", "plan comparison"),
+    ("Bridge Span", "district report"),
+    ("Census", "Will County"),
+    ("Land use", "district maps"),
+])
+def test_dated_title_words_are_not_sentence_predicates(service, prefix, subtitle):
+    title = f"{prefix} Jan 2020 - Feb 2021 {subtitle}"
+    projects = service._parse_projects(f"First (Go)\n{title}\n• Published report")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", ""), (title, "Published report"),
+    ]
