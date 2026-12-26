@@ -456,3 +456,38 @@ def test_multiword_skill_spacing_matches_project_text(service, gap):
     assert [(p["name"], p["description"]) for p in projects] == [
         ("Atlas", f"Used {skill} | Published results"),
     ]
+
+
+@pytest.mark.parametrize("row", [
+    ".NET Frameworks, Libraries: C#, Go",
+    "Node.js Platforms, C# Tools: C#, Go",
+    "Development: Programming Languages, Frameworks: C#, Go",
+    "Technical: Backend: .NET Languages, UI Frameworks: C#, Go",
+    "C#, Tools: Go",
+])
+def test_punctuated_and_nested_category_labels_keep_only_skills(service, row):
+    assert service._parse_skills(row) == ["C#", "Go"]
+
+
+@pytest.mark.parametrize("note", [
+    "Analyzed Jan 2020 to Feb 2021",
+    "The dataset covers Jan 2020 to Feb 2021",
+    "Our team tracked Jan 2020 - Feb 2021",
+    "Used data from Jan 2020 to Feb 2021",
+])
+def test_range_at_end_of_sentence_keeps_bullet_ownership(service, note):
+    projects = service._parse_projects(f"First (Go)\n{note}\n• Validated the results")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", f"{note} | Validated the results"),
+    ]
+
+
+@pytest.mark.parametrize("note", ["Analyzed\tJan 2020 to Feb 2021", "The dataset\tcovers Jan 2020 to Feb 2021"])
+def test_tab_separated_date_prose(service, note):
+    projects = service._parse_projects(f"First (Go)\n{note}\n• Confirmed")
+    assert [(p["name"], p["description"]) for p in projects] == [("First", f"{note} | Confirmed")]
+
+
+def test_parenthesized_technology_disambiguates_action_title(service):
+    projects = service._parse_projects("Managed (Go) Jan 2020 to Feb 2021\n• Confirmed")
+    assert [(p["name"], p["description"]) for p in projects] == [("Managed", "Confirmed")]

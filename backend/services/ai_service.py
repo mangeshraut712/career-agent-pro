@@ -654,22 +654,21 @@ Best regards,
     def _parse_skills(self, text: str) -> List[str]:
         """Parse skills from skills section."""
         skills = []
-        
-        for line in text.split('\n'):
-            line = line.strip()
-            if not line:
-                continue
-            
-            # Remove compound category labels before splitting their commas.
-            # Preserve real skills in "Go, Tools: Docker".
-            category = r'(?:[\w&/+-]+\s+)*(?:languages|frameworks|libraries|tools|platforms|databases|technologies)'
-            line = re.sub(
-                rf'(^|[,|•])\s*(?:[-○]\s*)?{category}(?:\s*,\s*{category})+\s*:',
-                r'\1', line, flags=re.I,
-            )
-            # A list may contain more than one labelled group on the same line.
-            for part in re.split(r'[,|•]', line):
-                skill = part.split(':', 1)[-1].strip().lstrip('-○• ').strip()
+        category = re.compile(r'(?:^|\s)(?:languages|frameworks|libraries|tools|platforms|databases|technologies)$', re.I)
+        for group in re.split(r'[\n|•○]', text):
+            # A colon ends a label, including nested labels. Walk back over
+            # adjacent categories without consuming a skill in "Go, Tools:".
+            labels = group.split(':')
+            tokens = []
+            for prefix in labels[:-1]:
+                parts = [part.strip() for part in prefix.lstrip(' -').split(',')]
+                if category.search(parts.pop()):
+                    while parts and category.search(parts[-1]):
+                        parts.pop()
+                tokens.extend(parts)
+            tokens.extend(labels[-1].split(','))
+            for part in tokens:
+                skill = part.strip().lstrip('- ').strip()
                 skill = re.sub(r'\([^)]+\)', '', skill).strip()
                 skill = " ".join(skill.split())
                 # Short names like Go, C, R and Qt are real skills; require a
@@ -746,33 +745,27 @@ Best regards,
             title = name
             heading = '(' in line
             if span:
-                before = name[:span.start()].rstrip(' |•')
+                before = name[:span.start()].rstrip().rstrip('|•').rstrip()
                 after = name[span.end():].strip()
-                # "Used data from Jan 2020 to Feb 2021" is prose even if
-                # the range ends the line. A subtitle can start in lowercase.
-                introduces_dates = re.search(r'\b(?:from|between|during|spanned|covering)$', before, re.I)
-                if before and not introduces_dates and self._project_metadata(after, tools):
+                # Test the lead-in before stripping dates, even if there
+                # is nothing after the range ("Analyzed Jan 2020 to Feb 2021").
+                lead = " ".join(before.split())
+                subject, _, verb = lead.rpartition(' ')
+                action, _, obj = lead.partition(' ')
+                starts_action = action.casefold() in actions and (not obj or obj[0].islower())
+                finite = verb in actions or verb in {
+                    'covers', 'spans', 'uses', 'includes', 'contains', 'covered', 'included', 'contained',
+                }
+                introduces_dates = re.search(r'\b(?:from|between|during|spanned|covering)$', lead, re.I)
+                prose = introduces_dates or starts_action or (subject and finite)
+                if lead and (heading or not prose) and self._project_metadata(after, tools):
                     title = before
                     heading = True
-                elif after and i + 1 < len(lines) and lines[i + 1].startswith(markers):
-                    # A word inside a title ("Community Built Atlas") is
-                    # not enough to establish a predicate. Look for an
-                    # opening action, a subject followed by a finite verb
-                    # at the date boundary, or a clause after the dates.
-                    subject, _, verb = before.rpartition(' ')
-                    action, _, obj = before.partition(' ')
-                    starts_action = action.casefold() in actions and (not obj or obj[0].islower())
-                    finite = verb in actions or verb in {
-                        'covers', 'spans', 'uses', 'includes', 'contains', 'covered', 'included', 'contained',
-                    }
+                elif after and not prose and i + 1 < len(lines) and lines[i + 1].startswith(markers):
                     # Keep "Will County" as a title. A lowercase auxiliary
                     # can introduce any value, including a currency or percent.
                     clause = re.match(r"(?:will|won['’]t|(?:is|are|was|were|has|have|had)(?:n['’]t)?)\s+\S", after)
-                    prose = (
-                        introduces_dates or starts_action or (subject and finite)
-                        or clause or name.endswith(('.', '!', '?'))
-                    )
-                    heading = heading or not prose
+                    heading = heading or not (clause or name.endswith(('.', '!', '?')))
 
             # A title with an embedded range may still have a separate date
             # suffix, e.g. "Census Jan 2020 - Feb 2021 Trends (R) 2024".

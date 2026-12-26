@@ -507,3 +507,22 @@ Used Map    Studio
     assert [(p["name"], p["description"]) for p in data["projects"]] == [
         ("Atlas", "Used Map    Studio | Published results"),
     ]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_nested_labels_and_dated_descriptions_survive_upload(monkeypatch, endpoint):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    text = """Alex Example
+Skills: Development: .NET Frameworks, Libraries: C#, Go
+Projects
+First (Go)
+Analyzed Jan 2020 to Feb 2021
+• Validated the results
+Built Dashboard Jan 2022 - Feb 2023
+• Shared metrics"""
+    data = upload(endpoint, text)
+    assert data["skills"] == ["C#", "Go"]
+    assert [(p["name"], p["description"]) for p in data["projects"]] == [
+        ("First", "Analyzed Jan 2020 to Feb 2021 | Validated the results"),
+        ("Built Dashboard", "Shared metrics"),
+    ]
