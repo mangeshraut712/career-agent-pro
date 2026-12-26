@@ -418,3 +418,22 @@ def test_plain_project_title_owns_its_bullets_after_any_row(service, prefix, tit
 def test_city_and_state_remain_project_metadata(service, location):
     projects = service._parse_projects(f"Map (Go)\n{location}\n• Added routes")
     assert [(p["name"], p["description"]) for p in projects] == [("Map", "Added routes")]
+
+
+@pytest.mark.parametrize("sentence", [
+    "Integrated Google Cloud Storage", "Used React Native Components",
+    "Built Docker Images", "Used Qgis Desktop",
+])
+def test_technology_phrase_is_an_introductory_description(service, sentence):
+    projects = service._parse_projects(f"Map (Go)\n{sentence}\n• Added routes", skills=["Qgis"])
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("Map", f"{sentence} | Added routes"),
+    ]
+
+
+@pytest.mark.parametrize("title", ["Built Rusty Dashboard", "Managed Golden Gate", "Improved Cloud Map"])
+def test_tool_substrings_are_not_technology_phrases(service, title):
+    projects = service._parse_projects(f"First (R)\n{title}\n• Second result")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", ""), (title, "Second result"),
+    ]

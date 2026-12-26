@@ -784,8 +784,13 @@ Best regards,
             if not bullet and not matches and not heading and self._plain_project_title(line, following):
                 # Preserve an introductory action with a technology object
                 # ("Used AWS"). Between bullet lists the title starts a new entry.
+                # Match complete tool names at the start of a longer
+                # phrase, including multiword names and applicant skills.
+                phrase = " ".join(obj.casefold().split())
                 introductory = descriptions == [] and starts_action and (
-                    obj.casefold() in tools or obj.partition(' ')[0].isupper()
+                    obj.partition(' ')[0].isupper()
+                    or phrase in tools
+                    or any(phrase.startswith(tool + " ") for tool in tools)
                 )
                 heading = not introductory
 
