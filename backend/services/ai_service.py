@@ -665,61 +665,71 @@ Best regards,
         
         return list(dict.fromkeys(skills))[:25]
 
-    def _parse_projects(self, text: str) -> List[Dict[str, str]]:
-        """Parse projects from projects section."""
+    @staticmethod
+    def _project_metadata(tail: str, tools: set[str]) -> bool:
+        """A divider alone cannot distinguish a subtitle from a stack."""
+        text = tail.strip().rstrip('.,;:').strip()
+        if not text:
+            return True
+        detail = text.lstrip('|•, ').casefold()
+        if detail in {'remote', 'hybrid', 'on-site'}:
+            return True
+        if re.match(r'(?:tech stack|stack|tools|technologies)\s*:', detail):
+            return True
+        if ',' in text and re.fullmatch(r",?\s*[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)*(?:,\s*[A-Z]{2})?", text):
+            return True
+        parts = [part.strip() for part in detail.split(',') if part.strip()]
+        if len(parts) > 1:
+            return text.startswith(('|', '•', ',')) or all(part in tools for part in parts)
+        return text.startswith(('|', '•', ',')) and detail in tools
+
+    def _parse_projects(self, text: str, skills: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+        """Parse headings with dates or parenthesized technologies and their bullets."""
         projects = []
-        lines = [l.strip() for l in text.split('\n') if l.strip()]
-        
-        year = r'(?:19|20)\d{2}'
+        lines = [line.strip() for line in text.splitlines() if line.strip() and line.strip().casefold() != 'remote']
+        # A single unlabelled tool needs evidence beyond the divider. Include
+        # the applicant's own skill names for technologies outside this list.
+        tools = {
+            'python', 'go', 'c', 'c++', 'c#', 'java', 'javascript', 'typescript', 'rust', 'r',
+            'ruby', 'swift', 'kotlin', 'sql', 'react', 'react native', 'node.js', 'next.js',
+            'aws', 'azure', 'google cloud', 'google cloud platform', 'docker', 'kubernetes',
+        }
+        tools.update(skill.casefold() for skill in skills or [])
+        year = r'(?:19|20)\d{2}\b'
         separator = r'\s*(?:[–—-]|\bto\b)\s*'
-        range_end = rf'(?:{MONTH_YEAR}|{year}\b|(?:Present|Current|Now)\b|\d{{2}}\b(?!%))'
-        month_range = re.compile(rf'{MONTH_YEAR}{separator}{range_end}', re.I)
-        # Single dates are weaker evidence. Keep "Season 2021 | Results".
-        date_suffix = re.compile(
-            rf'(?:{MONTH_YEAR}|\s+{year}(?:{separator}{range_end})?)'
-            r'[.,;:]?\s*(?:(?:[|•]\s*)?(?:remote|hybrid|on-site))?$', re.I,
-        )
-        location = re.compile(r",?\s*[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)*(?:,\s*[A-Z]{2})?")
+        end = rf'(?:{MONTH_YEAR}|{year}|(?:Present|Current|Now)\b|\d{{2}}\b(?!%))'
+        date = re.compile(rf'(?P<start>{MONTH_YEAR}|(?<!\S){year})(?P<range>{separator}{end})?', re.I)
         markers = ('○', '•', '-')
         descriptions = []
         for i, line in enumerate(lines):
-            if line.lower() == 'remote':
-                continue
             bullet = line.startswith(markers)
             name = re.sub(r'\([^)]+\)', '', line).strip()
-            # Inspect the final range so an earlier date inside the title survives.
-            ranges = list(month_range.finditer(name))
-            dates = ranges[-1] if ranges else None
+            # Use the final date only. Earlier dates can be part of the title.
+            matches = list(date.finditer(name))
+            last = matches[-1] if matches else None
+            month_range = bool(last and last['range'] and not last['start'].isdigit())
             title = name
             heading = '(' in line
-            if dates:
-                before = name[:dates.start()].rstrip(' |•')
-                after = name[dates.end():].strip()
-                metadata = (
-                    not after.strip('.,;:')
-                    or after.startswith(('|', '•'))
-                    or after.casefold() in {'remote', 'hybrid', 'on-site'}
-                    or re.match(r'(?:tech stack|tools|technologies):', after, re.I)
-                    or (',' in after and location.fullmatch(after))
-                )
-                if before and metadata:
+            if last:
+                before = name[:last.start()].rstrip(' |•')
+                after = name[last.end():].strip()
+                if before and self._project_metadata(after, tools):
                     title = before
-                    heading = True
-                elif after:
-                    # Look ahead for a new project's bullets, but keep complete
-                    # prose sentences with the previous project.
+                    heading = heading or month_range
+                elif month_range and after:
+                    # A following bullet corroborates a title, but not a sentence
+                    # such as "Used data from Jan 2020 to Feb 2021 for planning".
                     has_bullets = i + 1 < len(lines) and lines[i + 1].startswith(markers)
-                    heading = heading or (has_bullets and not name.endswith(('.', '!', '?')))
-            if heading and title == name:
-                # An embedded month range may be followed by a separate date.
-                suffix = date_suffix.search(name, dates.end() if dates else 0)
-                if suffix:
-                    title = name[:suffix.start()].rstrip(' |•')
+                    subtitle = after.lstrip('|• ')
+                    first_word = subtitle.partition(' ')[0]
+                    title_case = any(c.isupper() for c in first_word) or not first_word.islower()
+                    looks_like_title = title_case and not name.endswith(('.', '!', '?'))
+                    heading = heading or (has_bullets and looks_like_title)
 
             if not bullet and heading and title:
                 projects.append({"name": title, "description": "", "technologies": []})
                 descriptions = []
-            elif projects and (bullet or dates) and len(descriptions) < 3:
+            elif projects and (bullet or month_range) and len(descriptions) < 3:
                 descriptions.append(line[1:].strip() if bullet else line)
                 projects[-1]["description"] = " | ".join(descriptions)
 
@@ -768,9 +778,10 @@ Best regards,
             if active and content.strip():
                 sections[active].append(content.strip())
 
+        skills = self._parse_skills("\n".join(sections["skills"]))
         return {
-            "skills": self._parse_skills("\n".join(sections["skills"])),
-            "projects": self._parse_projects("\n".join(sections["projects"])),
+            "skills": skills,
+            "projects": self._parse_projects("\n".join(sections["projects"]), skills),
         }
 
     async def parse_resume(self, text: str) -> Dict[str, Any]:

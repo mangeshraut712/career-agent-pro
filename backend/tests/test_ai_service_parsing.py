@@ -250,3 +250,32 @@ def test_dated_sentence_before_a_bullet_stays_with_its_project(service):
     projects = service._parse_projects(text)
     assert [p["name"] for p in projects] == ["Maps"]
     assert projects[0]["description"].endswith("for planning. | Built the index")
+
+
+@pytest.mark.parametrize("date", ["Jan 2024", "2024", "2022-24", "Jan 2022 – Feb 2024"])
+@pytest.mark.parametrize("metadata", ["| Python, Go", "Python, Go", "• Tech Stack: React Native", "Tech Stack: Ruby", "| Google Cloud"])
+def test_project_date_forms_share_trailing_metadata_rules(service, date, metadata):
+    projects = service._parse_projects(f"Route Planner (R) {date} {metadata}")
+    assert [project["name"] for project in projects] == ["Route Planner"]
+
+
+@pytest.mark.parametrize("divider", ["|", "•"])
+@pytest.mark.parametrize("prefix", ["", "Census "])
+def test_range_inside_divided_title_survives_remote_and_bullets(service, divider, prefix):
+    name = f"{prefix}Jan 2020 – Feb 2021 {divider} Regional Trends"
+    projects = service._parse_projects(f"Maps (Go)\n{name}\nRemote\n• Built an index")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("Maps", ""), (name, "Built an index"),
+    ]
+
+
+@pytest.mark.parametrize("sentence", [
+    "Used data from Jan 2024 to May 2025 for planning",
+    "Analyzed Jan 2024 – Feb 2025 sales across the region",
+    "The study spanned Jan 2024 to Mar 2024 before launch",
+])
+def test_unpunctuated_range_in_prose_does_not_take_the_next_bullet(service, sentence):
+    projects = service._parse_projects(f"Maps (R)\n{sentence}\n• Built the index")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("Maps", f"{sentence} | Built the index"),
+    ]

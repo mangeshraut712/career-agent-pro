@@ -166,3 +166,20 @@ Analyst (Remote) 2024
     assert data["skills"] == ["Go", "C", "Python", "R", "Mentoring"]
     assert [p["name"] for p in data["projects"]] == ["Portfolio: Transit Map"]
     assert data["projects"][0]["description"] == "Experience: Built a route picker"
+
+
+def test_declared_tool_after_a_date_is_distinct_from_a_subtitle(monkeypatch):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    data = upload("/parse-resume", """Alex Example
+Skills: QGIS
+Projects
+Route Map Jan 2022 - May 2024 | QGIS
+• Mapped routes
+Census Jan 2022 - May 2024 | Regional Trends
+Remote
+• Compared regions
+""")
+    assert [(p["name"], p["description"]) for p in data["projects"]] == [
+        ("Route Map", "Mapped routes"),
+        ("Census Jan 2022 - May 2024 | Regional Trends", "Compared regions"),
+    ]
