@@ -556,7 +556,10 @@ Skills: Go"""
         assert regular[field] and streamed.get(field) == regular[field]
 
 
-@pytest.mark.parametrize("first", ["Projects", "Technical Skills: Go", "Education", "Website: https://example.com", "Employment History"])
+@pytest.mark.parametrize("first", [
+    "Projects", "Technical Skills: Go", "Education", "Website: https://example.com", "Employment History",
+    "Email Address: alex@example.com", "Cell Phone: +1 202 555 0143", "LinkedIn Profile: linkedin.com/in/example",
+])
 def test_partial_response_does_not_use_a_section_or_link_as_name(monkeypatch, first):
     payload = '{"summary":"Cartographer"}'
 
@@ -573,6 +576,15 @@ def test_partial_response_does_not_use_a_section_or_link_as_name(monkeypatch, fi
 
 
 @pytest.mark.parametrize("header", [
+    "Email Address: alex@example.com\nAlex Example",
+    "Phone Number: +1 202 555 0143 | Alex Example",
+    "LinkedIn Profile: https://linkedin.com/in/example\nAlex Example",
+    "Cell: +1 202 555 0143\nAlex Example",
+    "Contact Number | +1 202 555 0143 | Alex Example",
+    "Work E-mail Address alex@example.com\nAlex Example",
+    "GitHub Profile github.com/example\nAlex Example",
+    "Alex Example   Phone Number: +1 202 555 0143",
+    "Alex Example Email Address: alex@example.com",
     "Alex Example | github.com/example",
     "Alex Example https://example.com",
     "Alex Example • LinkedIn: linkedin.com/in/example",
@@ -601,9 +613,12 @@ def test_partial_profile_reads_name_from_contact_header(monkeypatch, header):
         assert data["name"] == "Alex Example"
 
 
-@pytest.mark.parametrize("key", ["title", "jobTitle"])
-def test_partial_profile_has_same_job_title_on_both_routes(monkeypatch, key):
-    payload = json.dumps({key: "Cartographer", "name": "Chosen Name"})
+@pytest.mark.parametrize("headline", [
+    {"title": "Cartographer"}, {"jobTitle": "Cartographer"},
+    {"title": "Older headline", "jobTitle": "Cartographer"},
+])
+def test_partial_profile_has_same_job_title_on_both_routes(monkeypatch, headline):
+    payload = json.dumps({**headline, "name": "Chosen Name"})
 
     async def stream(*args, **kwargs):
         yield payload
@@ -615,3 +630,4 @@ def test_partial_profile_has_same_job_title_on_both_routes(monkeypatch, key):
         data = upload(endpoint, RESUME)
         assert data["name"] == "Chosen Name"
         assert data["jobTitle"] == "Cartographer"
+        assert "title" not in data
