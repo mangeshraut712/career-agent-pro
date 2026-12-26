@@ -767,7 +767,10 @@ Best regards,
                 # Keep explicit prose, but stop at an unknown heading.
                 continuation = line[0].islower() and not bullet and not span
                 detail = re.match(r'(?:summary|objective|profile):', line, re.I)
-                sentence = line.endswith(('.', '!', '?')) or line.partition(' ')[0].casefold() in actions
+                action, _, remainder = line.partition(' ')
+                # "Managed Services Portal" is a plausible new heading.
+                action_sentence = action.casefold() in actions and any(word.islower() for word in remainder.split())
+                sentence = line.endswith(('.', '!', '?')) or action_sentence
                 if continuation and descriptions:
                     descriptions[-1] += " " + line
                 elif len(descriptions) >= 3 or not (bullet or span or detail or sentence or continuation):
@@ -798,7 +801,8 @@ Best regards,
             "internships", "references", "additional information",
         }
         active = None
-        for line in text.splitlines():
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        for index, line in enumerate(lines):
             # DOCX extraction joins table cells with " | ". Only consume the
             # first separator for a known heading, preserving lists and titles.
             parts = re.split(r":(?: +\| )?| \| ", line.strip(), maxsplit=1)
@@ -809,7 +813,19 @@ Best regards,
             elif label in {"projects", "selected projects", "personal projects", "academic projects"}:
                 active = "projects"
             elif active == "projects" and label in {"summary", "objective", "profile"} and content.strip():
-                content = line
+                # An inline detail before the project's bullets is different
+                # from a new resume section after the last accomplishment.
+                markers = ("•", "○", "-")
+                following = lines[index + 1] if index + 1 < len(lines) else ""
+                previous = sections["projects"][-1] if sections["projects"] else ""
+                heading = "(" in content or re.search(MONTH_YEAR, content, re.I)
+                after_title = previous and not previous.startswith(markers) and (
+                    "(" in previous or re.search(MONTH_YEAR, previous, re.I)
+                )
+                if (heading and following.startswith(markers)) or after_title:
+                    content = line
+                else:
+                    active = None
             elif label in boundaries or (label in standalone and not content.strip()):
                 active = None
             else:
@@ -833,8 +849,7 @@ Best regards,
             "projects": self._parse_projects("\n".join(sections["projects"]), skills),
         }
 
-    @staticmethod
-    def _resume_fields(data: Any) -> Dict[str, Any]:
+    def _resume_fields(self, data: Any, text: str) -> Dict[str, Any]:
         """Keep usable profile fields without forwarding provider status or malformed entries."""
         if not isinstance(data, dict) or data.get("error") or str(data.get("status")).lower() in {
             "error", "failed", "failure", "partial", "incomplete",
@@ -882,6 +897,13 @@ Best regards,
                 fields[key] = rows
         if not any(fields.values()):
             raise ValueError("No usable resume data")
+        # Preserve explicit empty lists. A missing section or one whose
+        # entries were all invalid can still be recovered from the upload.
+        missing = [key for key in ("skills", "projects") if not fields.get(key) and data.get(key) != []]
+        if missing:
+            local = self._offline_resume_sections(text)
+            for key in missing:
+                fields[key] = local[key]
         return fields
 
     @staticmethod
@@ -997,7 +1019,7 @@ RESUME TEXT:
                         raise
                 
                 # The provider wrapper returns an error object on request failure.
-                ai_result = self._resume_fields(ai_result)
+                ai_result = self._resume_fields(ai_result, text)
                 # Smart Merge Logic
                 for key, val in ai_result.items():
                     if val:
@@ -1047,7 +1069,7 @@ RESUME TEXT:
                 elif "```" in clean_json:
                     clean_json = clean_json.split("```")[1].split("```")[0].strip()
                 
-                final_ai_data = self._resume_fields(json.loads(clean_json))
+                final_ai_data = self._resume_fields(json.loads(clean_json), text)
             except ValueError:
                 # A failed or interrupted stream may contain only an error object
                 # or a partial response. Never save it as the completed profile.

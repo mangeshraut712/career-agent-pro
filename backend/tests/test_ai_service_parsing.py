@@ -381,3 +381,12 @@ def test_wrapping_an_omitted_bullet_does_not_change_the_last_kept_bullet(service
     text = "First (Go)\n• One\n• Two\n• Three\n• Four\ncontinued on the next line\nSecond (R)\n• Five"
     projects = service._parse_projects(text)
     assert [p["description"] for p in projects] == ["One | Two | Three", "Five"]
+
+
+@pytest.mark.parametrize("heading", ["Managed Services Portal", "Built Dashboard", "Improved Transit Map"])
+def test_action_led_title_does_not_move_bullets_into_previous_project(service, heading):
+    text = f"First (Go)\n• First result\n{heading}\n• Other result\nLast (R)\n• Final result"
+    projects = service._parse_projects(text)
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", "First result"), ("Last", "Final result"),
+    ]

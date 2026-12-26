@@ -377,3 +377,41 @@ def test_partial_provider_profile_keeps_well_formed_fields(monkeypatch, endpoint
     assert data["education"][0]["graduation_year"] == "2024"
     assert data["certifications"] == ["Mapping"]
     assert "metadata" not in data
+
+
+@pytest.mark.parametrize("label", ["Summary", "Profile", "Objective"])
+def test_trailing_inline_narrative_ends_projects(monkeypatch, label):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    text = f"Alex Example\nProjects\nMap (Go)\n• Added routes\n{label}: Seeking a role\nAnalyst (Boston)\n• Led a team"
+    data = upload("/parse-resume", text)
+    assert [(p["name"], p["description"]) for p in data["projects"]] == [("Map", "Added routes")]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+@pytest.mark.parametrize("invalid", [{"skills": "Python"}, {"projects": [42]}, {"skills": [None]}])
+def test_invalid_section_recovers_local_data_without_losing_valid_fields(monkeypatch, endpoint, invalid):
+    payload = json.dumps({"name": "Alex", "summary": "Mapping", **invalid})
+
+    async def completion(*args, **kwargs):
+        return payload
+
+    async def stream(*args, **kwargs):
+        yield payload
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", completion)
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    data = upload(endpoint, RESUME)
+    assert data["name"] == "Alex"
+    assert data["summary"] == "Mapping"
+    assert data["skills"] == ["Go", "C", "हिन्दी", "日本語", "Docker"]
+    assert [p["name"] for p in data["projects"]] == ["May 2024 Election Map", "Transit Map"]
+
+
+def test_project_note_before_next_heading_preserves_both_projects(monkeypatch):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    text = "Alex Example\nProjects\nMap (Go)\nSummary: Route planning\nAtlas (R)\n• Forecast"
+    data = upload("/parse-resume", text)
+    assert [(p["name"], p["description"]) for p in data["projects"]] == [
+        ("Map", "Summary: Route planning"), ("Atlas", "Forecast"),
+    ]
