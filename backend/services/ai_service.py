@@ -719,12 +719,21 @@ Best regards,
                 # "Used data from Jan 2020 to Feb 2021" is prose even if
                 # the range ends the line. A subtitle can start in lowercase.
                 introduces_dates = re.search(r'\b(?:from|between|during|spanned|covering)$', before, re.I)
-                starts_with_action = before.partition(' ')[0].casefold() in actions
                 if before and not introduces_dates and self._project_metadata(after, tools):
                     title = before
                     heading = True
                 elif after and i + 1 < len(lines) and lines[i + 1].startswith(markers):
-                    prose = introduces_dates or starts_with_action or name.endswith(('.', '!', '?'))
+                    # A following bullet also occurs after a description.
+                    # Check the whole lead-in for verbs, including those
+                    # following a subject, without requiring a capitalized tail.
+                    predicate = any(word.casefold() in actions for word in before.split())
+                    date_verb = re.search(
+                        r'\b(?:covers?|spans?|uses?|includes?|contains?|covered|included|contained)$',
+                        before,
+                        re.I,
+                    )
+                    auxiliary = re.match(r'(?:is|are|was|were|has|have|had|will)\b', after, re.I)
+                    prose = introduces_dates or predicate or date_verb or auxiliary or name.endswith(('.', '!', '?'))
                     heading = heading or not prose
 
             # A title with an embedded range may still have a separate date

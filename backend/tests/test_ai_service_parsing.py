@@ -273,6 +273,9 @@ def test_range_inside_divided_title_survives_remote_and_bullets(service, divider
     "Used data from Jan 2024 to May 2025 for planning",
     "Used data from Jan 2024 to May 2025",
     "Analyzed Jan 2024 – Feb 2025 sales across the region",
+    "Our team analyzed Jan 2024 to Mar 2024 route data",
+    "The dataset covers Jan 2024 to Mar 2024 for all districts",
+    "Data Jan 2024 to Mar 2024 was used for planning",
     "The study spanned Jan 2024 to Mar 2024 before launch",
 ])
 def test_unpunctuated_range_in_prose_does_not_take_the_next_bullet(service, sentence):
@@ -288,6 +291,7 @@ def test_unpunctuated_range_in_prose_does_not_take_the_next_bullet(service, sent
     ("Maps Jan 2020 - Feb 2021 | Tech Stack: Visual Studio May 2024", "Maps"),
     ("Census Jan 2020 - Feb 2021 | regional trends 2024 edition", "Census Jan 2020 - Feb 2021 | regional trends 2024 edition"),
     ("Census Jan 2020 - Feb 2021 regional trends", "Census Jan 2020 - Feb 2021 regional trends"),
+    ("Transit map Jan 2020 - Feb 2021 regional trends", "Transit map Jan 2020 - Feb 2021 regional trends"),
     ("Census Jan 2020 - Feb 2021 | local atlas", "Census Jan 2020 - Feb 2021 | local atlas"),
 ])
 def test_project_range_with_later_dates_or_lowercase_subtitle(service, heading, expected):

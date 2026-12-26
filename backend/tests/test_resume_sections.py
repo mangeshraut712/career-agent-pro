@@ -217,3 +217,15 @@ def test_docx_table_labels_start_and_end_sections(monkeypatch, endpoint, mixed):
     data = upload_file(endpoint, ("resume.docx", output.getvalue(), mime))
     assert data["skills"] == ["Python", "Go"]
     assert [item["name"] for item in data["projects"]] == ["Route Planner"]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_dated_description_keeps_following_bullet(monkeypatch, endpoint):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    note = "The model used Jan 2020 to Feb 2021 data for training"
+    title = "Census Jan 2020 - Feb 2021 regional trends"
+    data = upload(endpoint, f"Alex Example\nProjects\nForecast (R)\n{note}\n• Tested predictions\n{title}\n• Mapped trends")
+    assert [(p["name"], p["description"]) for p in data["projects"]] == [
+        ("Forecast", f"{note} | Tested predictions"),
+        (title, "Mapped trends"),
+    ]
