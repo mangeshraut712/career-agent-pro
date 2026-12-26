@@ -685,8 +685,11 @@ Best regards,
                 
                 name = re.sub(r'\([^)]+\)', '', lines[i])
                 year = r'(?:19|20)\d{2}'
+                # Only a range end can be abbreviated (2021-22). Keep dates inside titles.
+                range_end = rf'(?:{year}|\d{{2}}|Present|Current)'
+                year_range = rf'{year}(?:\s*(?:[–—-]|\bto\b)\s*{range_end})?'
                 name = re.sub(
-                    rf'(?:{MONTH_YEAR}.*|\s+{year}(?:\s*(?:[–—-]|\bto\b)\s*(?:{year}|Present|Current))?\s*)$',
+                    rf'(?:{MONTH_YEAR}.*|\s+{year_range}[.,;:]?\s*)$',
                     '', name, flags=re.I,
                 )
                 proj["name"] = name.strip()
