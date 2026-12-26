@@ -112,9 +112,8 @@ const navItems = [
 export default function ProfilePage() {
   const { toast } = useToast();
   const [activeSection, setActiveSection] = useState("info");
-  const [isSaving, setIsSaving] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [lastSaved, setLastSaved] = useState<ProfileData | null>(null);
   const [editMode, setEditMode] = useState<string | null>(null);
   const [newSkill, setNewSkill] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -131,19 +130,31 @@ export default function ProfilePage() {
     if (saved) setProfile(sanitizeProfile(saved));
   }, []);
 
+  const saveSuccess = lastSaved === profile;
+
+  useEffect(() => {
+    if (!lastSaved) return;
+    const timeout = setTimeout(() => setLastSaved(null), 2000);
+    return () => clearTimeout(timeout);
+  }, [lastSaved]);
+
   if (!hasMounted) return null;
 
   const handleInputChange = (field: string, value: string) => {
     setProfile((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSave = async () => {
-    setIsSaving(true);
-    secureSet("profile", profile);
-    toast("Profile synchronized!", "success");
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2000);
-    setIsSaving(false);
+  const handleSave = () => {
+    if (!secureSet("profile", profile)) {
+      setLastSaved(null);
+      toast(
+        "Could not save your profile. Keep this page open and try again.",
+        "error",
+      );
+      return;
+    }
+    setLastSaved(profile);
+    toast("Profile saved in this browser.", "success");
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -501,23 +512,16 @@ export default function ProfilePage() {
                 </AppleButton>
                 <AppleButton
                   onClick={handleSave}
-                  disabled={isSaving}
                   className={`h-14 px-10 font-black shadow-xl shadow-primary/20 gap-2 relative overflow-hidden group ${saveSuccess ? "bg-emerald-500 shadow-emerald-500/20" : "bg-primary"}`}
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  {isSaving ? (
-                    <RefreshCw size={18} className="animate-spin" />
-                  ) : saveSuccess ? (
+                  {saveSuccess ? (
                     <CheckCircle2 size={18} />
                   ) : (
                     <Save size={18} />
                   )}
                   <span className="relative z-10">
-                    {isSaving
-                      ? "Syncing..."
-                      : saveSuccess
-                        ? "Verified"
-                        : "Save Profile"}
+                    {saveSuccess ? "Saved" : "Save Profile"}
                   </span>
                 </AppleButton>
               </div>

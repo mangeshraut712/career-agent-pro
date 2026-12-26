@@ -206,3 +206,30 @@ describe("ProfilePage resume parse", () => {
     expect(savedProfile()?.name).toBe("Ada Lovelace");
   });
 });
+
+describe("ProfilePage manual save", () => {
+  it("keeps the draft and the previous record when storage refuses a save, then retries", async () => {
+    secureSet("profile", { name: "Previous" });
+    render(<ProfilePage />);
+    const input = await screen.findByDisplayValue("Previous");
+    const save = screen.getByRole("button", { name: "Save Profile" });
+    fireEvent.change(input, { target: { value: "Draft" } });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("QuotaExceededError");
+    });
+
+    fireEvent.click(save);
+    expect(toast).toHaveBeenCalledWith(expect.any(String), "error");
+    expect(toast).not.toHaveBeenCalledWith(expect.any(String), "success");
+    expect(save).toHaveTextContent("Save Profile");
+    expect(input).toHaveValue("Draft");
+    expect(savedProfile()?.name).toBe("Previous");
+
+    fireEvent.click(save);
+    expect(savedProfile()?.name).toBe("Draft");
+    expect(toast).toHaveBeenLastCalledWith(expect.any(String), "success");
+    expect(save).toHaveTextContent("Saved");
+    fireEvent.change(input, { target: { value: "New edit" } });
+    expect(save).toHaveTextContent("Save Profile");
+  });
+});
