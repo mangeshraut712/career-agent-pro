@@ -40,7 +40,7 @@ STANDALONE_HEADINGS = {
     "portfolio", "leadership", "achievements", "training", "languages", "awards",
     "publications", "interests", "volunteering", "honors",
 }
-BODY_HEADINGS = (SECTION_BOUNDARIES - CONTACT_HEADINGS) | SKILL_HEADINGS | PROJECT_HEADINGS | STANDALONE_HEADINGS
+BODY_HEADINGS = (SECTION_BOUNDARIES - CONTACT_HEADINGS) | SKILL_HEADINGS | PROJECT_HEADINGS
 
 US_LOCATION = re.compile(
     r"[A-Z][\w'.’-]*(?: [A-Z][\w'.’-]*)*,\s*"
@@ -949,7 +949,35 @@ Best regards,
             local = self._offline_resume_sections(text)
             for key in missing:
                 fields[key] = local[key]
+        if "title" in fields:
+            fields.setdefault("jobTitle", fields["title"])
         return fields
+
+    @staticmethod
+    def _header_name(lines: List[str]) -> str:
+        """Look for the name in contact cells before the résumé body."""
+        contact = re.compile(
+            r"(?:^|\s)(?:https?://|www\.|github\.com/|linkedin\.com/|\S+@\S+|"
+            r"(?:github|linkedin|e-?mail|website|portfolio|phone|location)\s*:)", re.I,
+        )
+        contact_labels = CONTACT_HEADINGS | {"github", "portfolio", "mobile", "telephone", "e-mail", "full name", "name"}
+        for line in lines[:8]:
+            heading = " ".join(re.split(r"[:|]", line, maxsplit=1)[0].casefold().split())
+            if heading in BODY_HEADINGS or line.casefold() in STANDALONE_HEADINGS:
+                break
+            if heading in STANDALONE_HEADINGS and heading != "portfolio":
+                # An inline group such as "Languages: English | Marathi"
+                # can precede the name. Its values are not name candidates.
+                continue
+            for cell in re.split(r"[|•·\t]", line):
+                value = re.sub(r"^(?:full )?name\s*:\s*", "", cell.strip(), flags=re.I)
+                candidate = contact.split(value, maxsplit=1)[0].split(":", 1)[0].strip(" ,–—-")
+                if not candidate or candidate.casefold() in contact_labels or US_LOCATION.fullmatch(candidate):
+                    continue
+                if len(candidate) > 3 and not any(c.isdigit() for c in candidate[:5]):
+                    if not any(skip in candidate.lower() for skip in ['summary', 'skills', 'experience', 'resume', 'cv']):
+                        return candidate
+        return ""
 
     @staticmethod
     def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
@@ -979,21 +1007,7 @@ Best regards,
         
         # HEURISTIC EXTRACTION (Safety Fallback)
         lines = [l.strip() for l in text.split('\n') if l.strip()]
-        # Do not fill an omitted name with a section heading, a URL or
-        # text from the body of a résumé that has no contact header.
-        for line in lines[:8]:
-            label = " ".join(re.split(r":| \| ", line, maxsplit=1)[0].casefold().split())
-            if label in BODY_HEADINGS:
-                break
-            if label in CONTACT_HEADINGS or US_LOCATION.fullmatch(line):
-                continue
-            candidate = re.sub(r"^(?:full )?name\s*:\s*", "", line, flags=re.I)
-            if re.search(r"@|https?://|www\.|github\.com/|linkedin\.com/|:", candidate, re.I):
-                continue
-            if len(candidate) > 3 and not any(c.isdigit() for c in candidate[:5]):
-                if not any(skip in candidate.lower() for skip in ['summary', 'skills', 'experience', 'resume', 'cv']):
-                    result["name"] = candidate
-                    break
+        result["name"] = AIService._header_name(lines)
 
         email_match = re.search(r'[\w\.\-\+]+@[\w\.\-]+\.\w+', text)
         if email_match: result["email"] = email_match.group()
@@ -1075,13 +1089,9 @@ RESUME TEXT:
                 
                 # The provider wrapper returns an error object on request failure.
                 ai_result = self._resume_fields(ai_result, text)
-                # Smart Merge Logic
-                for key, val in ai_result.items():
-                    if val:
-                        if key == "title":
-                            result["jobTitle"] = val
-                        else:
-                            result[key] = val
+                # Keep the regular endpoint's canonical jobTitle field.
+                ai_result.pop("title", None)
+                result.update(ai_result)
                 return result
             except Exception as e:
                 logger.warning(f"AI parsing failed, using heuristic results: {str(e)}")

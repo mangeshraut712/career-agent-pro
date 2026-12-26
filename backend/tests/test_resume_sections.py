@@ -570,3 +570,48 @@ def test_partial_response_does_not_use_a_section_or_link_as_name(monkeypatch, fi
         data = upload(endpoint, f"{first}\nProjects\nAtlas (Go)\n- Added routes")
         assert not data.get("name")
         assert data["summary"] == "Cartographer"
+
+
+@pytest.mark.parametrize("header", [
+    "Alex Example | github.com/example",
+    "Alex Example https://example.com",
+    "Alex Example • LinkedIn: linkedin.com/in/example",
+    "Alex Example: Software Engineer",
+    "Name: Alex Example | alex@example.com",
+    "Full Name: Alex Example   GitHub: example",
+    "Portfolio: https://example.com\nAlex Example",
+    "Languages: English, Marathi\nAlex Example",
+    "Website: https://example.com | Alex Example",
+    "GitHub | https://github.com/example\nAlex Example",
+    "Mobile: +1 202 555 0143\nAlex Example",
+    "Portfolio | https://example.com\nAlex Example",
+    "alex@example.com | Alex Example | +1 202 555 0143",
+])
+def test_partial_profile_reads_name_from_contact_header(monkeypatch, header):
+    payload = '{"summary":"Cartographer"}'
+
+    async def stream(*args, **kwargs):
+        yield payload
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", AsyncMock(return_value=payload))
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    for endpoint in ("/parse-resume-stream", "/parse-resume"):
+        data = upload(endpoint, f"{header}\nSoftware Engineer\nSkills: Go")
+        assert data["name"] == "Alex Example"
+
+
+@pytest.mark.parametrize("key", ["title", "jobTitle"])
+def test_partial_profile_has_same_job_title_on_both_routes(monkeypatch, key):
+    payload = json.dumps({key: "Cartographer", "name": "Chosen Name"})
+
+    async def stream(*args, **kwargs):
+        yield payload
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", AsyncMock(return_value=payload))
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    for endpoint in ("/parse-resume-stream", "/parse-resume"):
+        data = upload(endpoint, RESUME)
+        assert data["name"] == "Chosen Name"
+        assert data["jobTitle"] == "Cartographer"

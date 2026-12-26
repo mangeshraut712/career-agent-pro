@@ -320,6 +320,8 @@ Both `/parse-resume` and `/parse-resume-stream` can recover contact details and
 labelled sections locally when the AI provider is unavailable or returns an
 unusable profile. When a partial response omits contact details or gives them
 the wrong type, both routes keep the details extracted from the upload.
+A name can share a header line with contact links. Both routes return the
+professional headline as `jobTitle` even if the provider calls it `title`.
 Missing or malformed skills, projects, experience, education
 and certifications can be recovered individually. Explicit empty lists are
 preserved in an otherwise usable profile.
