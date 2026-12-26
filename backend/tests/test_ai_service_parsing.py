@@ -271,6 +271,7 @@ def test_range_inside_divided_title_survives_remote_and_bullets(service, divider
 
 @pytest.mark.parametrize("sentence", [
     "Used data from Jan 2024 to May 2025 for planning",
+    "Used data from Jan 2024 to May 2025",
     "Analyzed Jan 2024 – Feb 2025 sales across the region",
     "The study spanned Jan 2024 to Mar 2024 before launch",
 ])
@@ -278,4 +279,27 @@ def test_unpunctuated_range_in_prose_does_not_take_the_next_bullet(service, sent
     projects = service._parse_projects(f"Maps (R)\n{sentence}\n• Built the index")
     assert [(p["name"], p["description"]) for p in projects] == [
         ("Maps", f"{sentence} | Built the index"),
+    ]
+
+
+@pytest.mark.parametrize("heading, expected", [
+    ("Maps Jan 2020 - Feb 2021 | Tech Stack: SQL Server 2022", "Maps"),
+    ("Maps (C) Jan 2020 - Feb 2021 • Tools: Studio 2023", "Maps"),
+    ("Maps Jan 2020 - Feb 2021 | Tech Stack: Visual Studio May 2024", "Maps"),
+    ("Census Jan 2020 - Feb 2021 | regional trends 2024 edition", "Census Jan 2020 - Feb 2021 | regional trends 2024 edition"),
+    ("Census Jan 2020 - Feb 2021 regional trends", "Census Jan 2020 - Feb 2021 regional trends"),
+    ("Census Jan 2020 - Feb 2021 | local atlas", "Census Jan 2020 - Feb 2021 | local atlas"),
+])
+def test_project_range_with_later_dates_or_lowercase_subtitle(service, heading, expected):
+    projects = service._parse_projects(f"First (R)\n{heading}\n• Second result")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("First", ""), (expected, "Second result"),
+    ]
+
+
+def test_later_year_does_not_hide_a_range_in_project_prose(service):
+    note = "Compared data from Jan 2020 to Feb 2021 against 2024 records"
+    projects = service._parse_projects(f"Maps (R)\n{note}\n• Built an index")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("Maps", f"{note} | Built an index"),
     ]

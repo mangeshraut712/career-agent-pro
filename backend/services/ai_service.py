@@ -6,6 +6,7 @@ import logging
 from openai import AsyncOpenAI
 from typing import Dict, Any, List, Optional
 from schemas import ResumeData, JobDescription
+from services.bullet_framework import BulletFramework
 
 # PERMANENT SOLUTION: Import from bulletproof env loader
 from env_loader import get_api_key, is_ai_enabled, get_ai_status
@@ -700,36 +701,44 @@ Best regards,
         end = rf'(?:{MONTH_YEAR}|{year}|(?:Present|Current|Now)\b|\d{{2}}\b(?!%))'
         date = re.compile(rf'(?P<start>{MONTH_YEAR}|(?<!\S){year})(?P<range>{separator}{end})?', re.I)
         markers = ('○', '•', '-')
+        actions = {verb.casefold() for group in BulletFramework.ACTION_VERBS.values() for verb in group}
+        actions.update({'used', 'compared', 'tracked', 'measured', 'studied'})
         descriptions = []
         for i, line in enumerate(lines):
             bullet = line.startswith(markers)
             name = re.sub(r'\([^)]+\)', '', line).strip()
-            # Use the final date only. Earlier dates can be part of the title.
             matches = list(date.finditer(name))
-            last = matches[-1] if matches else None
-            month_range = bool(last and last['range'] and not last['start'].isdigit())
+            # A tool version or an edition year can follow a complete date
+            # range. Keep the range available even when it isn't the last date.
+            span = next((m for m in reversed(matches) if m['range'] and not m['start'].isdigit()), None)
             title = name
             heading = '(' in line
-            if last:
-                before = name[:last.start()].rstrip(' |•')
-                after = name[last.end():].strip()
-                if before and self._project_metadata(after, tools):
+            if span:
+                before = name[:span.start()].rstrip(' |•')
+                after = name[span.end():].strip()
+                # "Used data from Jan 2020 to Feb 2021" is prose even if
+                # the range ends the line. A subtitle can start in lowercase.
+                introduces_dates = re.search(r'\b(?:from|between|during|spanned|covering)$', before, re.I)
+                starts_with_action = before.partition(' ')[0].casefold() in actions
+                if before and not introduces_dates and self._project_metadata(after, tools):
                     title = before
-                    heading = heading or month_range
-                elif month_range and after:
-                    # A following bullet corroborates a title, but not a sentence
-                    # such as "Used data from Jan 2020 to Feb 2021 for planning".
-                    has_bullets = i + 1 < len(lines) and lines[i + 1].startswith(markers)
-                    subtitle = after.lstrip('|• ')
-                    first_word = subtitle.partition(' ')[0]
-                    title_case = any(c.isupper() for c in first_word) or not first_word.islower()
-                    looks_like_title = title_case and not name.endswith(('.', '!', '?'))
-                    heading = heading or (has_bullets and looks_like_title)
+                    heading = True
+                elif after and i + 1 < len(lines) and lines[i + 1].startswith(markers):
+                    prose = introduces_dates or starts_with_action or name.endswith(('.', '!', '?'))
+                    heading = heading or not prose
+
+            # A title with an embedded range may still have a separate date
+            # suffix, e.g. "Census Jan 2020 - Feb 2021 Trends (R) 2024".
+            if heading and title == name and matches and matches[-1] is not span:
+                last = matches[-1]
+                before = name[:last.start()].rstrip(' |•')
+                if before and self._project_metadata(name[last.end():], tools):
+                    title = before
 
             if not bullet and heading and title:
                 projects.append({"name": title, "description": "", "technologies": []})
                 descriptions = []
-            elif projects and (bullet or month_range) and len(descriptions) < 3:
+            elif projects and (bullet or span) and len(descriptions) < 3:
                 descriptions.append(line[1:].strip() if bullet else line)
                 projects[-1]["description"] = " | ".join(descriptions)
 
@@ -755,8 +764,11 @@ Best regards,
         }
         active = None
         for line in text.splitlines():
-            heading, _, content = line.strip().partition(":")
-            label = " ".join(heading.casefold().split())
+            # DOCX extraction joins table cells with " | ". Only consume the
+            # first separator for a known heading, preserving lists and titles.
+            parts = re.split(r":(?: +\| )?| \| ", line.strip(), maxsplit=1)
+            label = " ".join(parts[0].casefold().split())
+            content = parts[1] if len(parts) > 1 else ""
             if label in {"skills", "technical skills", "core skills"}:
                 active = "skills"
             elif label in {"projects", "selected projects", "personal projects", "academic projects"}:

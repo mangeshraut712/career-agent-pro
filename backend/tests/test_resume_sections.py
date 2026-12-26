@@ -1,5 +1,6 @@
 """Exercise the public upload routes without an AI client or real résumé."""
 import json
+from io import BytesIO
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -24,7 +25,11 @@ Example University (MS) 2025
 
 
 def upload(endpoint, text):
-    response = client.post(endpoint, files={"file": ("resume.txt", text.encode(), "text/plain")})
+    return upload_file(endpoint, ("resume.txt", text.encode(), "text/plain"))
+
+
+def upload_file(endpoint, file):
+    response = client.post(endpoint, files={"file": file})
     assert response.status_code == 200
     if endpoint.endswith("-stream"):
         events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
@@ -183,3 +188,32 @@ Remote
         ("Route Map", "Mapped routes"),
         ("Census Jan 2022 - May 2024 | Regional Trends", "Compared regions"),
     ]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_docx_table_labels_start_and_end_sections(monkeypatch, endpoint, mixed):
+    from docx import Document
+
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    doc = Document()
+    doc.add_paragraph("Alex Example")
+    for label, content in [
+        ("Skills", "Languages: Python | Go"),
+        ("Education", "Example University (MS)"),
+        ("Projects", "Route Planner (Go) 2025"),
+        ("Experience", "Example Company (Remote) 2024"),
+    ]:
+        if mixed and label in {"Skills", "Projects"}:
+            doc.add_paragraph(label)
+            doc.add_paragraph(content)
+        else:
+            cells = doc.add_table(rows=1, cols=2).rows[0].cells
+            cells[0].text = label
+            cells[1].text = content
+    output = BytesIO()
+    doc.save(output)
+    mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    data = upload_file(endpoint, ("resume.docx", output.getvalue(), mime))
+    assert data["skills"] == ["Python", "Go"]
+    assert [item["name"] for item in data["projects"]] == ["Route Planner"]
