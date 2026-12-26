@@ -204,3 +204,24 @@ def test_period_after_job_title_is_not_a_month(service):
 def test_degree_does_not_include_status_or_gpa(service, suffix):
     entry = service._parse_education("Example University\nB.S. " + suffix)[0]
     assert entry["degree"] == "B.S."
+
+
+@pytest.mark.parametrize("title", [
+    "Jan 2020 – Feb 2021 Dashboard",
+    "Census Jan 2020 – Feb 2021 Trends",
+    "Jan 2020 | Economic Review",
+    "Season 2021 • Results Explorer",
+    "Season 2021-22 | Results Explorer",
+    "Jan 2020 – Feb 2021 | Benchmark",
+])
+@pytest.mark.parametrize("suffix", ["", " Mar 2022 - Now"])
+def test_dates_inside_project_titles_survive_metadata(service, title, suffix):
+    projects = service._parse_projects(f"{title} (R){suffix}")
+    assert [p["name"] for p in projects] == [title]
+
+
+def test_date_range_in_project_prose_is_not_a_second_heading(service):
+    text = "Transit Map (Go)\nUsed data from Jan 2022 to May 2023 for route planning."
+    projects = service._parse_projects(text)
+    assert [p["name"] for p in projects] == ["Transit Map"]
+    assert projects[0]["description"] == "Used data from Jan 2022 to May 2023 for route planning."

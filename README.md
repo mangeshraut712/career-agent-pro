@@ -316,8 +316,8 @@ Response:
 
 ### Resume Parsing
 
-Without an AI provider, both `/parse-resume` and `/parse-resume-stream` read explicitly labelled
-skills and projects from the extracted text. Use headings such as `Technical Skills:` and
+When the AI provider is unavailable or returns an error, both `/parse-resume` and
+`/parse-resume-stream` read explicitly labelled skills and projects from the extracted text. Use headings such as `Technical Skills:` and
 `Selected Projects`. List skills with commas or vertical bars. Project headings can include
 a parenthesized technology or a month and year range, followed by bullet points.
 

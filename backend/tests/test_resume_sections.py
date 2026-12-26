@@ -1,5 +1,6 @@
 """Exercise the public upload routes without an AI client or real résumé."""
 import json
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -66,15 +67,36 @@ def test_configured_parser_preserves_model_output(monkeypatch):
     assert data["projects"] == [{"name": "Election Map"}]
 
 
-def test_failed_completion_uses_offline_sections(monkeypatch):
-    async def unavailable(*args, **kwargs):
-        raise RuntimeError("fixture provider offline")
-
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_failed_completion_uses_offline_sections(monkeypatch, endpoint):
+    # Exercise the real wrappers, which convert failures into JSON error objects.
+    provider = Mock()
+    create = AsyncMock(side_effect=TimeoutError("fixture provider offline"))
+    provider.chat.completions.create = create
     monkeypatch.setattr("main.ai_service.is_configured", True)
-    monkeypatch.setattr("main.ai_service.get_completion", unavailable)
-    data = upload("/parse-resume", RESUME)
+    monkeypatch.setattr("main.ai_service.client", provider)
+    data = upload(endpoint, RESUME)
+    create.assert_awaited_once()
+    assert "error" not in data
+    assert data["email"] == "alex@example.com"
     assert data["skills"] == ["Go", "C", "हिन्दी", "日本語", "Docker"]
     assert [p["name"] for p in data["projects"]] == ["May 2024 Election Map", "Transit Map"]
+
+
+async def interrupted_stream():
+    delta = Mock(content='{"skills":["unconfirmed')
+    yield Mock(choices=[Mock(delta=delta)])
+    raise TimeoutError("fixture stream interrupted")
+
+
+def test_interrupted_stream_discards_partial_data_and_completes_locally(monkeypatch):
+    provider = Mock()
+    provider.chat.completions.create = AsyncMock(return_value=interrupted_stream())
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.client", provider)
+    data = upload("/parse-resume-stream", RESUME)
+    assert data["skills"] == ["Go", "C", "हिन्दी", "日本語", "Docker"]
+    assert data["projects"][1]["name"] == "Transit Map"
 
 
 def test_configured_stream_preserves_model_output(monkeypatch):
@@ -93,3 +115,35 @@ def test_following_contact_details_do_not_leak_into_skills(monkeypatch, contact)
     monkeypatch.setattr("main.ai_service.is_configured", False)
     data = upload("/parse-resume", f"Skills\nPython\n{contact}\nEducation\nExample College")
     assert data["skills"] == ["Python"]
+
+
+def test_section_boundaries_distinguish_inline_labels_from_headings(monkeypatch):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    data = upload("/parse-resume", """Alex Example
+Skills: Go, Tools: Docker | Git
+Cloud: AWS
+Rust, JS
+Languages
+English, Spanish
+Projects
+Portfolio: Transit Map (Go)
+• Summary: Added route planning
+Dashboard (R)
+Relevant Experience
+Employer (Boston) 2025
+""")
+    assert data["skills"] == ["Go", "Docker", "Git", "AWS", "Rust", "JS"]
+    assert [p["name"] for p in data["projects"]] == ["Portfolio: Transit Map", "Dashboard"]
+    assert data["projects"][0]["description"] == "Summary: Added route planning"
+
+
+@pytest.mark.parametrize("contact", ["https://example.com/profile", "www.example.com", "Boston, MA", "Location: Pune"])
+def test_contact_footer_is_not_a_skill(monkeypatch, contact):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    assert upload("/parse-resume", f"Skills: Go\n{contact}")["skills"] == ["Go"]
+
+
+def test_inline_skill_category_does_not_end_section(monkeypatch):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    data = upload("/parse-resume", "Skills\nTools: Docker\nLeadership: Mentoring\nProgramming: Go")
+    assert data["skills"] == ["Docker", "Mentoring", "Go"]

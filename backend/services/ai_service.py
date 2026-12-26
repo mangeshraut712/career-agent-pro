@@ -654,12 +654,9 @@ Best regards,
             if not line:
                 continue
             
-            if ':' in line:
-                line = line.split(':', 1)[1]
-            
-            parts = re.split(r'[,|•]', line)
-            for part in parts:
-                skill = part.strip()
+            # A list may contain more than one labelled group on the same line.
+            for part in re.split(r'[,|•]', line):
+                skill = part.split(':', 1)[-1].strip()
                 skill = re.sub(r'\([^)]+\)', '', skill).strip()
                 # Short names like Go, C, R and Qt are real skills; require a
                 # letter in any script to exclude punctuation and numbers.
@@ -674,45 +671,42 @@ Best regards,
         lines = [l.strip() for l in text.split('\n') if l.strip()]
         
         year = r'(?:19|20)\d{2}'
-        # A complete month range can precede a location or tech stack.
-        # Short range ends need a delimiter so "Jan 2024 - 20%" stays prose.
         separator = r'\s*(?:[–—-]|\bto\b)\s*'
-        ending = r'[.,;:]?\s*(?:$|[|•])'
-        range_end = rf'(?:{MONTH_YEAR}|{year}\b|(?:Present|Current|Now)\b|\d{{2}}(?={ending}))'
+        range_end = rf'(?:{MONTH_YEAR}|{year}\b|(?:Present|Current|Now)\b|\d{{2}}\b)'
         month_range = re.compile(rf'{MONTH_YEAR}{separator}{range_end}', re.I)
-        # A single date or bare-year range may instead be part of the title.
+        # A divider alone is ambiguous ("Season 2021 | Results Explorer").
+        # Only strip dates at the end or before recognizable trailing metadata.
+        metadata = (
+            r'(?:[|•]\s*)?(?:remote|hybrid|on-site|(?:tech stack|tools|technologies):.+)'
+            r'|[|•]\s*[^,|•]+,[^|•]+'
+        )
+        ending = rf'[.,;:]?\s*(?:{metadata})?$'
+        dated_heading = re.compile(
+            rf'{month_range.pattern}(?:{ending}|,\s+(?-i:[A-Z][\w.-]*(?: [A-Z][\w.-]*)*)$)'
+            rf'|{MONTH_YEAR}{separator}(?:Present|Current|Now)\s*[|•]\s*\S+$', re.I,
+        )
         date_suffix = re.compile(
             rf'(?:{MONTH_YEAR}|\s+{year}(?:{separator}{range_end})?){ending}', re.I,
         )
 
-        i = 0
-        while i < len(lines):
-            if lines[i].lower() == 'remote':
-                i += 1
+        descriptions = []
+        for line in lines:
+            if line.lower() == 'remote':
                 continue
-            
-            name = re.sub(r'\([^)]+\)', '', lines[i])
-            dates = month_range.search(name)
-            if dates or '(' in lines[i]:
-                proj = {"name": "", "description": "", "technologies": []}
+            bullet = line.startswith(('○', '•', '-'))
+            name = re.sub(r'\([^)]+\)', '', line).strip()
+            dates = dated_heading.search(name)
+            if not bullet and (dates or '(' in line):
                 dates = dates or date_suffix.search(name)
-                proj["name"] = (name[:dates.start()] if dates else name).strip()
+                title = (name[:dates.start()] if dates else name).strip()
+                if title:
+                    projects.append({"name": title, "description": "", "technologies": []})
+                    descriptions = []
+            elif projects and (bullet or month_range.search(line)):
+                if len(descriptions) < 3:
+                    descriptions.append(line[1:].strip() if bullet else line)
+                    projects[-1]["description"] = " | ".join(descriptions)
 
-                bullets = []
-                i += 1
-                while i < len(lines) and (lines[i].startswith('○') or lines[i].startswith('•') or lines[i].startswith('-')):
-                    bullet = re.sub(r'^[○•\-]\s*', '', lines[i])
-                    bullets.append(bullet)
-                    i += 1
-                
-                proj["description"] = " | ".join(bullets[:3])
-                
-                if proj["name"]:
-                    projects.append(proj)
-                continue
-            
-            i += 1
-        
         return projects
 
     def _offline_resume_sections(self, text: str) -> Dict[str, list]:
@@ -726,6 +720,8 @@ Best regards,
             "work history", "employment history", "education", "certifications",
             "awards", "publications", "volunteering", "interests", "references",
             "leadership", "achievements", "internships", "training", "honors",
+            "languages", "relevant experience", "volunteer experience",
+            "professional background", "additional information", "location",
         }
         active = None
         for line in text.splitlines():
@@ -735,12 +731,20 @@ Best regards,
                 active = "skills"
             elif label in {"projects", "selected projects", "personal projects", "academic projects"}:
                 active = "projects"
-            elif label in boundaries:
+            elif label in boundaries and not content.strip():
                 active = None
             else:
                 content = line
-            if active == "skills" and re.search(r'[\w.+-]@[\w.-]+\.[a-zA-Z]+', content):
-                # A contact line can follow a skills list without a heading.
+            if active == "skills" and (
+                label in {"email", "phone", "location", "linkedin", "website", "address"}
+                or re.search(r'(?:https?://|www\.|[\w.+-]@[\w.-]+\.)', content, re.I)
+                or re.fullmatch(
+                    r'[A-Z][a-z]+(?: [A-Z][a-z]+)*,\s*'
+                    r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|'
+                    r'MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)(?: \d{5})?',
+                    content.strip(),
+                )
+            ):
                 active = None
             if active and content.strip():
                 sections[active].append(content.strip())
@@ -860,6 +864,9 @@ RESUME TEXT:
                     else:
                         raise
                 
+                # The provider wrapper returns an error object on request failure.
+                if not isinstance(ai_result, dict) or not ai_result or ai_result.get("error"):
+                    raise ValueError("No usable resume data")
                 # Smart Merge Logic
                 for key, val in ai_result.items():
                     if val:
@@ -923,9 +930,14 @@ RESUME TEXT:
                     clean_json = clean_json.split("```")[1].split("```")[0].strip()
                 
                 final_ai_data = json.loads(clean_json)
+                if not isinstance(final_ai_data, dict) or not final_ai_data or final_ai_data.get("error"):
+                    raise ValueError("No usable resume data")
+            except ValueError:
+                # A failed or interrupted stream may contain only an error object
+                # or a partial response. Never save it as the completed profile.
+                result.update(self._offline_resume_sections(text))
+                yield "data: " + json.dumps({"status": "completed", "data": result, "message": "Used local parsing."}) + "\n\n"
+            else:
                 yield "data: " + json.dumps({"status": "completed", "data": final_ai_data}) + "\n\n"
-            except Exception as e:
-                logger.error(f"Stream parsing final merge failed: {e}")
-                yield "data: " + json.dumps({"status": "error", "message": "Final merge failed, using partial data."}) + "\n\n"
         else:
             yield "data: " + json.dumps({"status": "completed", "data": result, "message": "AI not configured, used heuristic parsing."}) + "\n\n"
