@@ -324,3 +324,14 @@ def test_dated_title_words_are_not_sentence_predicates(service, prefix, subtitle
     assert [(p["name"], p["description"]) for p in projects] == [
         ("First", ""), (title, "Published report"),
     ]
+
+
+@pytest.mark.parametrize("result", [
+    "was 12%", "was $500", "is Python", "wasn't available", "isn’t final", "won’t change",
+])
+def test_dated_result_stays_with_project_regardless_of_value_format(service, result):
+    note = f"Revenue Jan 2020 - Feb 2021 {result}"
+    projects = service._parse_projects(f"Forecast (R)\n{note}\n• Modeled growth")
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("Forecast", f"{note} | Modeled growth"),
+    ]

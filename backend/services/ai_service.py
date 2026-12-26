@@ -732,7 +732,9 @@ Best regards,
                     finite = verb in actions or verb in {
                         'covers', 'spans', 'uses', 'includes', 'contains', 'covered', 'included', 'contained',
                     }
-                    clause = re.match(r'(?:is|are|was|were|has|have|had|will)\s+[a-z]', after)
+                    # Keep "Will County" as a title. A lowercase auxiliary
+                    # can introduce any value, including a currency or percent.
+                    clause = re.match(r"(?:will|won['’]t|(?:is|are|was|were|has|have|had)(?:n['’]t)?)\s+\S", after)
                     prose = (
                         introduces_dates or starts_action or (subject and finite)
                         or clause or name.endswith(('.', '!', '?'))
@@ -807,6 +809,23 @@ Best regards,
             "skills": skills,
             "projects": self._parse_projects("\n".join(sections["projects"]), skills),
         }
+
+    @staticmethod
+    def _usable_resume_response(data: Any) -> bool:
+        """Reject provider errors and blank copies of the prompt's JSON template."""
+        if not isinstance(data, dict) or data.get("error"):
+            return False
+
+        def populated(value: Any) -> bool:
+            if isinstance(value, str):
+                return bool(value.strip())
+            if isinstance(value, dict):
+                return any(populated(item) for item in value.values())
+            if isinstance(value, list):
+                return any(populated(item) for item in value)
+            return bool(value)
+
+        return populated(data)
 
     async def parse_resume(self, text: str) -> Dict[str, Any]:
         """Parse resume text and extract structured data with high precision.
@@ -919,7 +938,7 @@ RESUME TEXT:
                         raise
                 
                 # The provider wrapper returns an error object on request failure.
-                if not isinstance(ai_result, dict) or not ai_result or ai_result.get("error"):
+                if not self._usable_resume_response(ai_result):
                     raise ValueError("No usable resume data")
                 # Smart Merge Logic
                 for key, val in ai_result.items():
@@ -984,7 +1003,7 @@ RESUME TEXT:
                     clean_json = clean_json.split("```")[1].split("```")[0].strip()
                 
                 final_ai_data = json.loads(clean_json)
-                if not isinstance(final_ai_data, dict) or not final_ai_data or final_ai_data.get("error"):
+                if not self._usable_resume_response(final_ai_data):
                     raise ValueError("No usable resume data")
             except ValueError:
                 # A failed or interrupted stream may contain only an error object

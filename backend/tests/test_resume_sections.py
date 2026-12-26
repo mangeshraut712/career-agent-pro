@@ -229,3 +229,44 @@ def test_dated_description_keeps_following_bullet(monkeypatch, endpoint):
         ("Forecast", f"{note} | Tested predictions"),
         (title, "Mapped trends"),
     ]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+@pytest.mark.parametrize("empty", [
+    {"name": "", "email": "", "skills": [], "projects": []},
+    {"skills": [" "], "projects": [{"name": "", "description": ""}]},
+])
+def test_empty_provider_template_uses_local_sections(monkeypatch, endpoint, empty):
+    payload = json.dumps(empty)
+
+    async def chunks():
+        yield Mock(choices=[Mock(delta=Mock(content=payload))])
+
+    response = chunks() if endpoint.endswith("-stream") else Mock(choices=[Mock(message=Mock(content=payload))])
+    provider = Mock()
+    provider.chat.completions.create = AsyncMock(return_value=response)
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.client", provider)
+    data = upload(endpoint, RESUME)
+    provider.chat.completions.create.assert_awaited_once()
+    assert data["skills"] == ["Go", "C", "हिन्दी", "日本語", "Docker"]
+    assert [project["name"] for project in data["projects"]] == ["May 2024 Election Map", "Transit Map"]
+    assert data["email"] == "alex@example.com"
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_one_populated_project_preserves_partial_provider_response(monkeypatch, endpoint):
+    payload = json.dumps({"skills": [], "projects": [{"name": "Provider project", "description": ""}]})
+
+    async def completion(*args, **kwargs):
+        return payload
+
+    async def stream(*args, **kwargs):
+        yield payload
+
+    monkeypatch.setattr("main.ai_service.is_configured", True)
+    monkeypatch.setattr("main.ai_service.get_completion", completion)
+    monkeypatch.setattr("main.ai_service.stream_completion", stream)
+    data = upload(endpoint, RESUME)
+    assert data["skills"] == []
+    assert data["projects"] == [{"name": "Provider project", "description": ""}]
