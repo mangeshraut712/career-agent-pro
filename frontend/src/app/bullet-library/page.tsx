@@ -92,9 +92,13 @@ export default function BulletLibraryPage() {
   };
 
   const saveBullets = (nextBullets: BulletItem[]) => {
+    if (!secureSet(STORAGE_KEYS.BULLET_LIBRARY, nextBullets)) {
+      toast("Could not save changes to the bullet library. Try again.", "error");
+      return false;
+    }
     invalidateSelection();
     setBullets(nextBullets);
-    secureSet(STORAGE_KEYS.BULLET_LIBRARY, nextBullets);
+    return true;
   };
 
   const filteredBullets = useMemo(() => {
@@ -126,7 +130,7 @@ export default function BulletLibraryPage() {
       createdAt: new Date().toISOString(),
     };
 
-    saveBullets([newBullet, ...bullets]);
+    if (!saveBullets([newBullet, ...bullets])) return;
     setNewBulletText("");
     setNewBulletTags("");
     toast("Bullet saved to library", "success");
@@ -159,14 +163,14 @@ export default function BulletLibraryPage() {
         competency: editingCompetency,
       };
     });
-    saveBullets(updated);
+    if (!saveBullets(updated)) return;
     cancelEditing();
     toast("Bullet updated", "success");
   };
 
   const deleteBullet = (bulletId: string) => {
     const updated = bullets.filter((bullet) => bullet.id !== bulletId);
-    saveBullets(updated);
+    if (!saveBullets(updated)) return;
     toast("Bullet removed", "info");
   };
 

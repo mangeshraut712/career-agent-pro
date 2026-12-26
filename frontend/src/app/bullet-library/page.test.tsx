@@ -76,6 +76,43 @@ describe("Bullet Library clipboard", () => {
     await waitFor(() => expect(screen.getByText("No selection yet.")).toBeVisible());
   });
 
+  it.each(["add", "edit", "delete"])(
+    "keeps the current selection when a library %s fails until retry",
+    async (action) => {
+      const copy = await selectBullets();
+      const button = (name: string) => screen.getByRole("button", { name });
+      if (action === "edit") fireEvent.click(button("Edit"));
+      if (action !== "delete") {
+        const input = action === "add"
+          ? screen.getByPlaceholderText(/led cross-functional/i)
+          : screen.getByDisplayValue(text);
+        fireEvent.change(input, { target: { value: "Synthetic draft" } });
+      }
+      const submit = button(
+        action === "add" ? "Save Bullet" : action === "edit" ? "Save" : "Delete",
+      );
+      toast.mockClear();
+      const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+        throw new Error("QuotaExceededError");
+      });
+      try {
+        fireEvent.click(submit);
+      } finally {
+        write.mockRestore();
+      }
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith(expect.any(String), "error");
+      await waitFor(() => expect(copy).toBeVisible());
+      if (action === "delete") expect(screen.getAllByText(text)).toHaveLength(2);
+      else await waitFor(() => expect(screen.getByDisplayValue("Synthetic draft")).toBeVisible());
+
+      fireEvent.click(submit);
+      expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+      if (action === "delete") expect(screen.queryByText(text)).toBeNull();
+      else await waitFor(() => expect(screen.getByText("Synthetic draft")).toBeVisible());
+    },
+  );
+
   it("ignores a late selection for a previous role even if cancellation is ignored", async () => {
     await selectBullets();
     let release!: () => void;
