@@ -489,3 +489,21 @@ def test_project_note_before_another_title_preserves_the_next_list(monkeypatch, 
     assert [(p["name"], p["description"]) for p in projects] == [
         ("First", "Summary: Regional data"), (expected, "Second result"),
     ]
+
+
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+def test_compound_skill_labels_and_spaced_tools_in_projects(monkeypatch, endpoint):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    data = upload(endpoint, """Alex Example
+Technical Skills:
+Programming Languages, Frameworks: Python, React
+Go, Cloud Platforms, Developer Tools: Map    Studio | Go
+Projects
+Atlas (R)
+Used Map    Studio
+• Published results
+""")
+    assert data["skills"] == ["Python", "React", "Go", "Map Studio"]
+    assert [(p["name"], p["description"]) for p in data["projects"]] == [
+        ("Atlas", "Used Map    Studio | Published results"),
+    ]

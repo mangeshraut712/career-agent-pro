@@ -437,3 +437,22 @@ def test_tool_substrings_are_not_technology_phrases(service, title):
     assert [(p["name"], p["description"]) for p in projects] == [
         ("First", ""), (title, "Second result"),
     ]
+
+
+@pytest.mark.parametrize("row", [
+    "Programming Languages, Frameworks: Python, React",
+    "• Web Development Languages, UI Frameworks, Libraries: Python, React",
+    "Python, Tools: React",
+])
+def test_compound_labels_strip_whole_categories_only(service, row):
+    assert service._parse_skills(row) == ["Python", "React"]
+
+
+@pytest.mark.parametrize("gap", ["  ", "\t", "\u00a0\u00a0"])
+def test_multiword_skill_spacing_matches_project_text(service, gap):
+    skill = f"Map{gap}Studio"
+    text = f"Atlas (R)\nUsed {skill}\n• Published results"
+    projects = service._parse_projects(text, skills=[skill])
+    assert [(p["name"], p["description"]) for p in projects] == [
+        ("Atlas", f"Used {skill} | Published results"),
+    ]

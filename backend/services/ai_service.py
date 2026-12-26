@@ -662,12 +662,16 @@ Best regards,
             
             # Remove compound category labels before splitting their commas.
             # Preserve real skills in "Go, Tools: Docker".
-            category = r'(?:languages|frameworks|libraries|tools|platforms|databases|technologies)'
-            line = re.sub(rf'(?<!\w){category}(?:\s*,\s*{category})+\s*:', '', line, flags=re.I)
+            category = r'(?:[\w&/+-]+\s+)*(?:languages|frameworks|libraries|tools|platforms|databases|technologies)'
+            line = re.sub(
+                rf'(^|[,|•])\s*(?:[-○]\s*)?{category}(?:\s*,\s*{category})+\s*:',
+                r'\1', line, flags=re.I,
+            )
             # A list may contain more than one labelled group on the same line.
             for part in re.split(r'[,|•]', line):
                 skill = part.split(':', 1)[-1].strip().lstrip('-○• ').strip()
                 skill = re.sub(r'\([^)]+\)', '', skill).strip()
+                skill = " ".join(skill.split())
                 # Short names like Go, C, R and Qt are real skills; require a
                 # letter in any script to exclude punctuation and numbers.
                 if 0 < len(skill) < 40 and any(ch.isalpha() for ch in skill):
@@ -681,7 +685,7 @@ Best regards,
         text = tail.strip().rstrip('.,;:').strip()
         if not text:
             return True
-        detail = text.lstrip('|•, ').casefold()
+        detail = " ".join(text.lstrip('|•, ').casefold().split())
         if detail in {'remote', 'hybrid', 'on-site'}:
             return True
         if re.match(r'(?:tech stack|stack|tools|technologies)\s*:', detail):
@@ -716,7 +720,7 @@ Best regards,
             'ruby', 'swift', 'kotlin', 'sql', 'react', 'react native', 'node.js', 'next.js',
             'aws', 'azure', 'google cloud', 'google cloud platform', 'docker', 'kubernetes',
         }
-        tools.update(skill.casefold() for skill in skills or [])
+        tools.update(" ".join(skill.casefold().split()) for skill in skills or [])
         year = r'(?:19|20)\d{2}\b'
         separator = r'\s*(?:[–—-]|\bto\b)\s*'
         end = rf'(?:{MONTH_YEAR}|{year}|(?:Present|Current|Now)\b|\d{{2}}\b(?!%))'
