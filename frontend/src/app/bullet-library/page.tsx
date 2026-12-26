@@ -68,7 +68,10 @@ export default function BulletLibraryPage() {
   const [jobOverride, setJobOverride] = useState("");
   const [selectionResult, setSelectionResult] = useState<SelectedBullet[]>([]);
   const [distribution, setDistribution] = useState<Record<string, number>>({});
-  const [isSelecting, setIsSelecting] = useState(false);
+  const [pendingSelection, setPendingSelection] = useState<AbortController | null>(null);
+  const isSelecting = pendingSelection !== null;
+
+  useEffect(() => () => pendingSelection?.abort(), [pendingSelection]);
 
   useEffect(() => {
     const savedBullets = secureGet<BulletItem[]>(STORAGE_KEYS.BULLET_LIBRARY);
@@ -81,9 +84,21 @@ export default function BulletLibraryPage() {
     }
   }, []);
 
+  const invalidateSelection = () => {
+    pendingSelection?.abort();
+    setPendingSelection(null);
+    setSelectionResult([]);
+    setDistribution({});
+  };
+
   const saveBullets = (nextBullets: BulletItem[]) => {
+    if (!secureSet(STORAGE_KEYS.BULLET_LIBRARY, nextBullets)) {
+      toast("Could not save changes to the bullet library. Try again.", "error");
+      return false;
+    }
+    invalidateSelection();
     setBullets(nextBullets);
-    secureSet(STORAGE_KEYS.BULLET_LIBRARY, nextBullets);
+    return true;
   };
 
   const filteredBullets = useMemo(() => {
@@ -115,7 +130,7 @@ export default function BulletLibraryPage() {
       createdAt: new Date().toISOString(),
     };
 
-    saveBullets([newBullet, ...bullets]);
+    if (!saveBullets([newBullet, ...bullets])) return;
     setNewBulletText("");
     setNewBulletTags("");
     toast("Bullet saved to library", "success");
@@ -148,14 +163,14 @@ export default function BulletLibraryPage() {
         competency: editingCompetency,
       };
     });
-    saveBullets(updated);
+    if (!saveBullets(updated)) return;
     cancelEditing();
     toast("Bullet updated", "success");
   };
 
   const deleteBullet = (bulletId: string) => {
     const updated = bullets.filter((bullet) => bullet.id !== bulletId);
-    saveBullets(updated);
+    if (!saveBullets(updated)) return;
     toast("Bullet removed", "info");
   };
 
@@ -188,7 +203,9 @@ export default function BulletLibraryPage() {
       return;
     }
 
-    setIsSelecting(true);
+    if (isSelecting) return;
+    const controller = new AbortController();
+    setPendingSelection(controller);
     try {
       const response = await axios.post(
         `${API_URL}/bullet-library/select-for-job`,
@@ -202,16 +219,19 @@ export default function BulletLibraryPage() {
           })),
           count: 13,
         },
+        { signal: controller.signal },
       );
+      if (controller.signal.aborted) return;
 
       setSelectionResult(response.data.selected_bullets || []);
       setDistribution(response.data.distribution || {});
       toast("Best-fit bullets selected", "success");
     } catch (error) {
+      if (controller.signal.aborted) return;
       console.error(error);
       toast("Failed to select bullets", "error");
     } finally {
-      setIsSelecting(false);
+      if (!controller.signal.aborted) setPendingSelection(null);
     }
   };
 
@@ -453,7 +473,10 @@ export default function BulletLibraryPage() {
 
                 <textarea
                   value={jobOverride}
-                  onChange={(e) => setJobOverride(e.target.value)}
+                  onChange={(e) => {
+                    invalidateSelection();
+                    setJobOverride(e.target.value);
+                  }}
                   rows={6}
                   className="w-full rounded-2xl border border-border bg-background px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 mb-4"
                   placeholder={
