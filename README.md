@@ -317,6 +317,10 @@ Response:
 
 ### Resume Parsing
 
+The profile editor applies a résumé upload only after parsing finishes.
+If the connection stops early or you edit the profile while the upload is
+running, the editor keeps your draft. Upload the file again to retry.
+
 Both `/parse-resume` and `/parse-resume-stream` can recover contact details and
 labelled sections locally when the AI provider is unavailable or returns an
 unusable profile. When a partial response omits contact details or gives them

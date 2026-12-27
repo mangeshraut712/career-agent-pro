@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, type KeyboardEvent } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   User,
@@ -118,6 +118,15 @@ export default function ProfilePage() {
   const [newSkill, setNewSkill] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [profile, setProfile] = useState<ProfileData>(EMPTY_PROFILE);
+  // Keep asynchronous imports tied to the exact draft the user started with.
+  const currentDraft = useRef<ProfileData | null>(profile);
+  useLayoutEffect(() => {
+    currentDraft.current = profile;
+    return () => {
+      currentDraft.current = null;
+    };
+  }, [profile]);
+
   const [hasMounted, setHasMounted] = useState(false);
   const [parsingMessage, setParsingMessage] = useState("");
 
@@ -159,7 +168,7 @@ export default function ProfilePage() {
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || isParsing) return;
     const validationError = validateResumeFile(file);
     if (validationError) {
       toast(validationError, "error");
@@ -188,13 +197,13 @@ export default function ProfilePage() {
 
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done) throw new Error("Resume stream ended without a completed profile");
 
         const chunk = decoder.decode(value, { stream: true });
         accumulatedData += chunk;
 
         // Process SSE events
-        const lines = accumulatedData.split("\n\n");
+        const lines = accumulatedData.split(/\r?\n\r?\n/);
         accumulatedData = lines.pop() || "";
 
         for (const line of lines) {
@@ -206,16 +215,23 @@ export default function ProfilePage() {
                 event.status === "extracting" ||
                 event.status === "analyzing"
               ) {
-                setParsingMessage(event.message);
+                if (typeof event.message === "string") setParsingMessage(event.message);
               } else if (event.status === "heuristics") {
-                // Live update basic info
-                setProfile((prev) => ({
-                  ...prev,
-                  email: event.data.email || prev.email,
-                  linkedin: event.data.linkedin || prev.linkedin,
-                }));
+                // Provisional fields must never enter the editable or saved draft.
+                setParsingMessage("Reading contact details...");
               } else if (event.status === "completed") {
+                if (!currentDraft.current) return;
+                if (currentDraft.current !== profile) {
+                  toast(
+                    "Your profile changed during upload. Your edits were kept. Upload again to import.",
+                    "error",
+                  );
+                  return;
+                }
                 const parsed = event.data;
+                if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                  throw new Error("Invalid resume data");
+                }
                 const mappedExperience: Experience[] = (
                   parsed.experience || []
                 ).map((exp: ParsedExperience) => ({
@@ -287,14 +303,16 @@ export default function ProfilePage() {
                     : "Profile updated for this session only. Your browser blocked saving, so it will not survive a reload.",
                   persisted ? "success" : "error",
                 );
+                return;
               }
-            } catch (e) {
-              console.warn("Error parsing chunk", e);
+            } catch {
+              throw new Error("Invalid resume stream event");
             }
           }
         }
       }
     } catch (error: unknown) {
+      if (!currentDraft.current) return;
       console.error("Stream parse error:", error);
       toast("Extraction failed. Please try again or fill manually.", "error");
     } finally {
@@ -484,6 +502,7 @@ export default function ProfilePage() {
                   type="file"
                   accept=".pdf,.docx,.txt"
                   aria-label="Upload resume as PDF, DOCX, or TXT"
+                  disabled={isParsing}
                   onChange={handleFileUpload}
                   className="hidden"
                 />
