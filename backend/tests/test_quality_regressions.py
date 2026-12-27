@@ -256,6 +256,22 @@ class TestExportSafety:
         assert pdf_text("José 🚀", True) == "José 🚀"
         assert "🚀" not in pdf_text("José 🚀", False)
 
+    def test_pdf_fallback_preserves_supported_punctuation_and_currency(self, monkeypatch, tmp_path):
+        if FPDF is None:
+            pytest.skip("fpdf is not installed")
+        reader = pytest.importorskip("pypdf").PdfReader
+        monkeypatch.setattr("services.export_service._DEJAVU_REGULAR", str(tmp_path / "absent.ttf"))
+        summary = "• Led “Atlas” – saved €25k — café …"
+        payload = dict(SAMPLE_RESUME, name="Avery O’Connor", summary=summary, skills=["Python 🚀"])
+
+        response = client.post("/export/pdf", json=payload)
+
+        assert response.status_code == 200
+        text = reader(io.BytesIO(response.content)).pages[0].extract_text()
+        assert "Avery O’Connor" in text
+        assert summary in text
+        assert "Python ?" in text
+
     def test_pdf_export_accepts_unicode_names(self, tmp_path):
         if FPDF is None:
             pytest.skip("fpdf is not installed")

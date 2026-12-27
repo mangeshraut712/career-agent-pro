@@ -253,6 +253,8 @@ graph LR
 5. Review and apply personalized improvements
 6. Export to PDF/DOCX/LaTeX
 
+If DejaVu Sans is unavailable, PDF export uses Helvetica. It preserves common punctuation and currency symbols such as •, ’, — and €. Check the downloaded PDF for unsupported characters, which appear as question marks in this fallback.
+
 ### 2. Cover Letter Generation
 
 **Steps:**
