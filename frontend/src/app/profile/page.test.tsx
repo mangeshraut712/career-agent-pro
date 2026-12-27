@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toResumeExportPayload } from "@/lib/resumeExport";
 import { secureGet, secureSet } from "@/lib/secureStorage";
 import { sanitizeProfile } from "./profileData";
 import type { ProfileData } from "./profileTypes";
@@ -170,6 +171,39 @@ describe("ProfilePage resume parse", () => {
       expect(savedProfile()).toMatchObject({ name: "Zoë", email: "final@example.org" });
     });
     expect(toast).toHaveBeenLastCalledWith(expect.any(String), "success");
+  });
+
+  it("exports only employment dates supplied by the resume", async () => {
+    stubParse({
+      name: "Alex Example",
+      email: "alex@example.org",
+      experience: [
+        { company: "Example", start_date: "2023" },
+        { role: "Designer" },
+        { duration: "2019 – 2021" },
+        { duration: "2020-02-10" },
+        { start_date: "May 2017", end_date: "June 2018" },
+        { duration: "Jan 2024 - Present" },
+        { duration: "2017 - 2019" },
+      ],
+    });
+
+    await uploadResume();
+    await waitFor(() => expect(savedProfile()?.experience).toHaveLength(7));
+    const saved = savedProfile()!;
+    expect(saved.experience.map(({ startDate, endDate }) => [startDate, endDate])).toEqual([
+      ["2023", ""],
+      ["", ""],
+      ["2019", "2021"],
+      ["2020-02-10", ""],
+      ["May 2017", "June 2018"],
+      ["Jan 2024", "Present"],
+      ["2017", "2019"],
+    ]);
+    expect(toResumeExportPayload(saved).experience.map((item) => item.duration)).toEqual([
+      "2023", "", "2019 - 2021", "2020-02-10", "May 2017 - June 2018",
+      "Jan 2024 - Present", "2017 - 2019",
+    ]);
   });
 
   it("stores the parsed profile so a reload can read it", async () => {

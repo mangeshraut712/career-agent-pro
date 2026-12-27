@@ -58,6 +58,18 @@ interface ParsedExperience {
   description?: string;
 }
 
+function employmentDates(exp: ParsedExperience) {
+  // Only explicit endings establish that a role is current or has ended.
+  // Keep hyphens inside ISO dates and retain ambiguous durations verbatim.
+  const duration = exp.duration?.trim() || "";
+  const parts = duration.split(/\s+-\s+|\s*[–—]\s*/);
+  const range = parts.length === 2 && parts[0] && parts[1];
+  return {
+    startDate: (range ? parts[0] : duration) || exp.start_date?.trim() || "",
+    endDate: (range ? parts[1] : "") || exp.end_date?.trim() || "",
+  };
+}
+
 interface ParsedEducation {
   institution?: string;
   school?: string;
@@ -239,10 +251,7 @@ export default function ProfilePage() {
                   company: exp.company || "",
                   role: exp.role || exp.title || "",
                   location: exp.location || "",
-                  startDate:
-                    exp.duration?.split(" - ")[0] || exp.start_date || "",
-                  endDate:
-                    exp.duration?.split(" - ")[1] || exp.end_date || "Present",
+                  ...employmentDates(exp),
                   type: "Full-time",
                   description: exp.description || "",
                 }));
