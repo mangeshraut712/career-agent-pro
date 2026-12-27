@@ -88,7 +88,7 @@ def _experience_heading(entry: dict) -> str:
     """Join only the role and employer the applicant provided."""
     role = str(entry.get("role") or "").strip()
     company = str(entry.get("company") or "").strip()
-    return f"{role} at {company}" if role and company else role or company
+    return f"{role} at {company}" if role and company else (role or company)
 
 
 class ExportService:

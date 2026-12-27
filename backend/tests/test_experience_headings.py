@@ -13,7 +13,7 @@ def test_partial_experience_headings_use_only_supplied_details(tmp_path, model, 
     resume = model(
         name="Example Candidate",
         email="person@example.org",
-        summary="",
+        summary="Experience designing prototypes.",
         skills=[],
         education=[],
         experience=[
@@ -30,7 +30,9 @@ def test_partial_experience_headings_use_only_supplied_details(tmp_path, model, 
         ExportService.to_pdf(resume, str(path))
 
     text = ResumeParser.extract_text(path.read_bytes(), path.name)
-    experience = text.split("Experience", 1)[1]
+    lines = [line.strip() for line in text.splitlines()]
+    assert "Experience" in lines, f"Missing Experience heading in {extension} export"
+    experience = " ".join(lines[lines.index("Experience") + 1:])
     assert " ".join(experience.split()) == (
         "Engineer at Example Labs Freelancer Example Studio 2021-2023 Built prototypes"
     )
