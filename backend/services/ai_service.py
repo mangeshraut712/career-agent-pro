@@ -1003,7 +1003,8 @@ Best regards,
         )
         link = profile.search(text)
         if link:
-            return link.group(1)
+            # An earlier explicit contact may precede a reference's profile.
+            text = text[:link.start()]
         label = re.compile(
             network + r"(?:[ \t]+profile)?(?P<sep>[ \t]*:[ \t]*|[ \t]+)(?P<at>@?)(?P<handle>[a-z0-9_-]+)\.?",
             re.I,
@@ -1050,7 +1051,7 @@ Best regards,
                     handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I)
                 ):
                     return handle
-        return fallback
+        return link.group(1) if link else fallback
 
     @staticmethod
     def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
