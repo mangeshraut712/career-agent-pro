@@ -249,7 +249,8 @@ graph LR
 1. Go to **Profile** → Upload your resume (PDF/DOCX/TXT)
 2. Watch real-time AI parsing via Server-Sent Events
 3. Navigate to **Jobs** → Paste job posting URL
-4. Go to **Resumes** → Click "Get AI Suggestions"
+4. Go to **Resumes** and click **Draft résumé**.
+   - **Apply AI Edit** saves the suggested summary only. Select job skills you have and click **Add selected skills** to save them separately.
 5. Review and apply personalized improvements
 6. Export to PDF/DOCX/LaTeX
 

@@ -24,8 +24,9 @@ export function useAppData() {
   }, []);
 
   const updateProfile = (newProfile: ProfileData) => {
+    if (!secureSet(STORAGE_KEYS.PROFILE, newProfile)) return false;
     setProfile(newProfile);
-    secureSet(STORAGE_KEYS.PROFILE, newProfile);
+    return true;
   };
 
   return { currentJob, profile, isLoading, updateProfile };
