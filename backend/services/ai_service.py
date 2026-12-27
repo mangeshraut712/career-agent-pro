@@ -679,7 +679,7 @@ Best regards,
         # Remove proficiency notes before their punctuation can create extra skills.
         text = text.translate(str.maketrans("（）：", "():"))
         text = re.sub(r'[;；，、؛،]', ',', text)
-        text = re.sub(r'\((?:[^()\n]|\([^()\n]*\))*\)', '', text)
+        text = re.sub(r'\((?:[^()]|\([^()]*\))*\)', '', text)
         for group in re.split(r'[\n|•○]', text):
             # A colon ends a label, including nested labels. Walk back over
             # adjacent categories without consuming a skill in "Go, Tools:".

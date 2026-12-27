@@ -12,6 +12,8 @@ from main import app
     ("Languages: Go; C++; Tools: Docker; Git; Go", ["Go", "C++", "Docker", "Git"]),
     ("Python; TypeScript; JavaScript; PostgreSQL; Kubernetes",
      ["Python", "TypeScript", "JavaScript", "PostgreSQL", "Kubernetes"]),
+    ("Python (coursework;\nacademic only); Go", ["Python", "Go"]),
+    ("C++（projects；\nSQL (training,\n2020)）；Git", ["C++", "Git"]),
     ("Python (coursework; 2 years, academic only); R", ["Python", "R"]),
     ("Go (SQL (advanced); 3 years); Tools: Git", ["Go", "Git"]),
     ("Tools：Docker（training；2020）；Git", ["Docker", "Git"]),
