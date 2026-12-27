@@ -640,6 +640,26 @@ class TestApiErrorHygiene:
         assert response.status_code == 400
         assert "string" in response.text
 
+    @pytest.mark.parametrize(
+        "resume, expected",
+        [
+            ({"skills": None, "experience": [{"description": "Python SQL"}]}, 100),
+            ({"skills": "Python, SQL", "experience": None}, 100),
+            ({"experience": [None, {"company": None, "role": None, "title": "Python"}]}, 50),
+            ({"experience": [{"description": ["SQL", None, "Python"]}]}, 100),
+            ({"experience": [{"description": "  ", "bullets": [None, "SQL"]}]}, 50),
+            ({"experience": [{"description": "Python", "bullets": ["SQL"]}]}, 50),
+            ({"skills": {"SQL": False}, "experience": [{"description": {"label": "Python"}}]}, 0),
+        ],
+    )
+    def test_job_fit_keeps_only_available_resume_text(self, resume, expected):
+        response = client.post(
+            "/assess-job-fit",
+            json={"job_description": "Python SQL", "resume_data": resume},
+        )
+        assert response.status_code == 200
+        assert response.json()["fit_score"] == expected
+
     def test_job_description_length_is_capped(self):
         response = client.post(
             "/assess-job-fit",

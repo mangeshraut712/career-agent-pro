@@ -494,6 +494,8 @@ Each chain uses `JsonOutputParser` with Pydantic schemas for reliable structured
 ### Assessment, tracking, and autofill behavior
 
 - **Fit score** is the weighted average of the competency areas the job description actually mentions. A role that only asks for Python can still score 100 when that skill is present. Keywords match whole terms, so Java does not count as JavaScript.
+- **Job fit advice** uses those same scored areas for strengths, gaps and suggested experience to highlight. An empty profile gets no strengths even when the job lists only one skill.
+- **Partial résumés** can omit skills and experience. Job fit uses a role’s bullet points when the description is empty and ignores non-text entries.
 - **Application decision**: proceed when fit is at least 85 and interest is at least 8; present the role when fit is at least 75 and interest is at least 6; otherwise archive it. A high-interest keyword cannot rescue a weak fit.
 - **Saved jobs** keep their full analysis on the dashboard. Changing an application status or removing a job does not drop the description, skills, or match score, and a saved status is still there after reload.
 - **Job URL fetch** follows up to three redirects, and every hop must stay on an allowlisted host that resolves to a public address.

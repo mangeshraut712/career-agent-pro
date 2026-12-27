@@ -134,3 +134,42 @@ def test_single_character_term_does_not_match_bare_suffixes(text, term):
 )
 def test_term_in_text_still_rejects_shared_stems(text, term):
     assert term_in_text(text, term) is False
+
+
+@pytest.mark.parametrize(
+    "job, skills, score, strengths, gaps",
+    [
+        ("Barista", [], 0, [], []),
+        ("Python", [], 0, [], ["Technical Skills"]),
+        ("Python", ["Python"], 100, ["Technical Skills"], []),
+        ("Mentor", ["Mentor"], 100, ["Leadership"], []),
+    ],
+)
+def test_fit_advice_uses_only_scored_competencies(job, skills, score, strengths, gaps):
+    from services.jd_assessor import assess_job_fit
+
+    result = assess_job_fit(job, {"skills": skills})
+    assert result["fit_score"] == score
+    assert result["gaps"] == gaps
+    assert result["strengths"] == strengths
+    lead = [item for item in result["action_items"] if "Lead with" in item]
+    if strengths:
+        assert len(lead) == 1
+        assert f"Lead with {strengths[0].lower()} experience" in lead[0]
+    else:
+        assert not lead
+
+
+def test_zero_weight_keywords_do_not_create_gaps_or_advice():
+    result = JDAssessor.assess(
+        "Python and SQL",
+        {"skills": ["SQL"]},
+        custom_competencies={
+            "optional": {"keywords": ["python"], "weight": 0},
+            "required": {"keywords": ["sql"], "weight": 1},
+        },
+    )
+    assert result.fit_score == 100
+    assert result.strengths == ["Required"]
+    assert not result.gaps
+    assert all("optional" not in item.lower() for item in result.action_items)

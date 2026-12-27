@@ -278,15 +278,17 @@ class JDAssessor:
             fit_score = min(100, int(round(weighted_points / weight_total)))
         fit_level = cls._determine_fit_level(fit_score)
         
-        # Identify strengths and gaps
-        strengths = [m.name.replace("_", " ").title() for m in competency_matches if m.match_score >= 70]
-        gaps = [m.name.replace("_", " ").title() for m in competency_matches if m.match_score < 50]
+        # Unmentioned areas carry a placeholder score of 100. Use the same
+        # positive weights as the fit score and the public competency breakdown.
+        scored = [match for match in competency_matches if match.weight > 0]
+        strengths = [m.name.replace("_", " ").title() for m in scored if m.match_score >= 70]
+        gaps = [m.name.replace("_", " ").title() for m in scored if m.match_score < 50]
         
         # Determine spinning recommendation
         spinning_rec = cls._get_spinning_recommendation(jd_lower)
         
         # Generate action items
-        action_items = cls._generate_action_items(competency_matches, gaps)
+        action_items = cls._generate_action_items(scored, gaps)
         
         # Calculate resume distribution
         distribution = cls._calculate_bullet_distribution(competency_matches)
@@ -323,32 +325,41 @@ class JDAssessor:
     def _extract_candidate_skills(cls, resume_data: Dict[str, Any]) -> List[str]:
         """Extract skills from resume."""
         resume_data = resume_data or {}
-        skills = resume_data.get("skills", [])
+        skills = resume_data.get("skills")
         if isinstance(skills, str):
-            skills = [s.strip().lower() for s in skills.split(",")]
-        else:
-            skills = [s.lower() if isinstance(s, str) else "" for s in skills]
-        return skills
-    
+            skills = skills.split(",")
+        if not isinstance(skills, (list, tuple)):
+            return []
+        return [skill.strip().lower() for skill in skills if isinstance(skill, str) and skill.strip()]
+
+    @staticmethod
+    def _experience_lines(value: Any) -> List[str]:
+        if isinstance(value, str):
+            value = [value]
+        if not isinstance(value, (list, tuple)):
+            return []
+        return [line.strip() for line in value if isinstance(line, str) and line.strip()]
+
     @classmethod
     def _extract_experience_text(cls, resume_data: Dict[str, Any]) -> str:
-        """Extract all experience text for keyword matching."""
-        resume_data = resume_data or {}
+        """Extract available experience text without treating metadata as evidence."""
+        experience = (resume_data or {}).get("experience")
+        if not isinstance(experience, (list, tuple)):
+            return ""
+
         text_parts = []
-        
-        for exp in resume_data.get("experience", []):
-            if isinstance(exp, dict):
-                text_parts.append(exp.get("role", ""))
-                text_parts.append(exp.get("title", ""))
-                text_parts.append(exp.get("company", ""))
-                desc = exp.get("description", exp.get("bullets", ""))
-                if isinstance(desc, list):
-                    text_parts.extend(desc)
-                else:
-                    text_parts.append(str(desc))
-        
+        for exp in experience:
+            if not isinstance(exp, dict):
+                continue
+            for field_name in ("role", "title", "company"):
+                value = exp.get(field_name)
+                if isinstance(value, str) and value.strip():
+                    text_parts.append(value.strip())
+            description = cls._experience_lines(exp.get("description"))
+            text_parts.extend(description or cls._experience_lines(exp.get("bullets")))
+
         return " ".join(text_parts).lower()
-    
+
     @classmethod
     def _assess_competency(
         cls,
