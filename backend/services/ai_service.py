@@ -1022,7 +1022,7 @@ Best regards,
         # PDF extraction may wrap a value below its explicit label.
         def join_wrapped(match: re.Match) -> str:
             # A blank contact can sit directly above the next résumé section.
-            first = re.split(r"[:\t|•;,·]", match[2], maxsplit=1)[0].strip().casefold()
+            first = re.split(r"[:\t|•;,·]", match[2], maxsplit=1)[0].strip().removesuffix(".").casefold()
             if (
                 first in BODY_HEADINGS or first in STANDALONE_HEADINGS or first in products
                 or first in CONTACT_HEADINGS or first in {"github", "tools", "technologies", "tech stack"}
@@ -1071,7 +1071,12 @@ Best regards,
                 # Only table columns may pair a bare label with a neighbor.
                 # A comma-separated list of tools is not a contact table.
                 cells = re.split(r"\t| \| ", line)
-                contact_row = any(
+                # Only complete labelled pairs count within punctuation lists.
+                labelled_pair = any(
+                    re.fullmatch(r"(?:github|linkedin)(?: profile)? +@?[a-z0-9_-]+\.?", field.strip(), re.I)
+                    for field in re.split(field_break, line, flags=re.I)
+                )
+                contact_row = labelled_pair or re.fullmatch(CONTACT_LABEL, line.strip(), re.I) or any(
                     re.fullmatch(CONTACT_LABEL + r" *:.*", cell.strip(), re.I)
                     or re.fullmatch(r"(?:github|linkedin)(?: profile)? +@?[a-z0-9_-]+\.?", cell.strip(), re.I)
                     or (i + 1 < len(cells) and re.fullmatch(CONTACT_LABEL, cell.strip(), re.I))
@@ -1106,9 +1111,10 @@ Best regards,
             # empty cells or guessing across unrelated contact fields.
             cells = [cell.strip() for cell in line.split(" | ")]
             if len(cells) == 2 and re.fullmatch(network + r"(?: profile)? *:?", cells[0], re.I):
-                first = cells[1].casefold()
+                first = cells[1].removesuffix(".").casefold()
                 if (
-                    first not in products and first not in COMMON_TOOLS
+                    re.fullmatch(r"@?[a-z0-9_-]+", first)
+                    and first not in products and first not in COMMON_TOOLS
                     and first not in BODY_HEADINGS and first not in STANDALONE_HEADINGS
                     and not re.fullmatch(CONTACT_LABEL, first, re.I)
                 ):
