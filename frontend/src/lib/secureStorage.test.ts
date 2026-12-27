@@ -40,3 +40,15 @@ describe("sanitizeUrl", () => {
     );
   });
 });
+
+it("uses a missing-key default only when storage confirms absence", () => {
+  expect(secureGet<string[]>("absent", [])).toEqual([]);
+  const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("Storage unavailable");
+  });
+  try {
+    expect(secureGet<string[]>("absent", [])).toBeNull();
+  } finally {
+    read.mockRestore();
+  }
+});

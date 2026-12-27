@@ -130,3 +130,38 @@ it.each([undefined, "duplicate"])(
     ).toBeInTheDocument();
   },
 );
+
+it.each(["jobs", "dashboard", "status", "save"])(
+  "does not replace a newer tracker from a stale %s action",
+  async (action) => {
+    render(action === "jobs" || action === "save" ? <Jobs /> : <Dashboard />);
+    const remove = await screen.findByRole("button", { name: /Remove Reporter/ });
+    const newer = [
+      { ...job, status: "offer" },
+      { ...job, id: "two", title: "Writer", url: "https://example.com/writer" },
+    ];
+    secureSet(STORAGE_KEYS.ANALYZED_JOBS, newer);
+    if (action === "status") {
+      fireEvent.change(screen.getByLabelText("Application status for Reporter"), {
+        target: { value: "interviewing" },
+      });
+    } else if (action === "save") {
+      fireEvent.click(screen.getByText("Reporter"));
+      fireEvent.click(await screen.findByRole("button", { name: "Save job" }));
+    } else {
+      fireEvent.click(remove);
+    }
+    expect(secureGet(STORAGE_KEYS.ANALYZED_JOBS)).toEqual(newer);
+    expect(secureGet(STORAGE_KEYS.CURRENT_JOB_FOR_RESUME)).toEqual({ title: "Previous" });
+    expect(toast).toHaveBeenLastCalledWith(expect.stringMatching(/reload/i), "error");
+  },
+);
+
+it("does not recreate a cleared tracker from a stale dashboard", async () => {
+  render(<Dashboard />);
+  const status = await screen.findByLabelText("Application status for Reporter");
+  localStorage.removeItem("cap_analyzedJobs");
+  fireEvent.change(status, { target: { value: "offer" } });
+  expect(secureGet(STORAGE_KEYS.ANALYZED_JOBS)).toBeNull();
+  expect(status).toHaveValue("applied");
+});

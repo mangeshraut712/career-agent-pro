@@ -19,7 +19,7 @@ import API_URL from "@/lib/api";
 import Link from "next/link";
 import { secureGet, secureSet } from "@/lib/secureStorage";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { upsertAnalyzedJob, withStableIds } from "@/lib/trackedJobs";
+import { trackerIsCurrent, upsertAnalyzedJob, withStableIds } from "@/lib/trackedJobs";
 import { JobScanner } from "@/components/jobs/JobScanner";
 import { AnalysisResult } from "@/components/jobs/AnalysisResult";
 import { calculateMatchScore } from "@/lib/matchScore";
@@ -174,6 +174,10 @@ export default function AnalyzeJobPage() {
 
   const saveCurrentJob = () => {
     if (!currentJob) return false;
+    if (!trackerIsCurrent(savedJobs)) {
+      toast("Tracker changed or unavailable. Reload before editing.", "error");
+      return false;
+    }
     const updatedJobs = upsertAnalyzedJob(savedJobs, currentJob);
     if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updatedJobs)) {
       toast("Could not save this job to your tracker. Try again.", "error");
@@ -189,6 +193,10 @@ export default function AnalyzeJobPage() {
   };
 
   const deleteJob = (jobId: string) => {
+    if (!trackerIsCurrent(savedJobs)) {
+      toast("Tracker changed or unavailable. Reload before editing.", "error");
+      return;
+    }
     const updatedJobs = savedJobs.filter((j) => j.id !== jobId);
     if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updatedJobs)) {
       toast("Could not remove this job. Try again.", "error");

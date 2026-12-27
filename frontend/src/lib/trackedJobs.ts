@@ -1,3 +1,6 @@
+import { secureGet } from "./secureStorage";
+import { STORAGE_KEYS } from "./storageKeys";
+
 export const JOB_STATUSES = [
   "analyzing",
   "resume_updated",
@@ -49,6 +52,15 @@ export function withStableIds<T extends object>(
     reserved.add(id);
     return { ...job, id };
   });
+}
+
+/** A different tab may have changed the tracker since this page loaded. */
+export function trackerIsCurrent(displayed: readonly object[]): boolean {
+  const saved = secureGet<StoredAnalyzedJob[]>(STORAGE_KEYS.ANALYZED_JOBS, []);
+  if (!Array.isArray(saved) || saved.some((job) => !job || typeof job !== "object")) {
+    return false;
+  }
+  return JSON.stringify(withStableIds(saved)) === JSON.stringify(displayed);
 }
 
 export function isJobStatus(value: unknown): value is JobStatus {
