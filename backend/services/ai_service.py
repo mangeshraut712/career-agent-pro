@@ -50,9 +50,9 @@ US_LOCATION = re.compile(
 
 
 CONTACT_LABEL = (
-    r"(?:(?:home|work|office|personal|business|primary|secondary|cell|mobile)\s+)?"
+    r"(?:(?:home|work|office|personal|business|primary|secondary|cell|mobile)[^\S\r\n]+)?"
     r"(?:github|linkedin|e-?mail|website|portfolio|phone|cell|mobile|telephone|tel|contact|location)"
-    r"(?:\s+(?:address|number|no\.?|profile|link|url|page|details|info(?:rmation)?))?"
+    r"(?:[^\S\r\n]+(?:address|number|no\.?|profile|link|url|page|details|info(?:rmation)?))?"
 )
 
 
@@ -1054,14 +1054,15 @@ Best regards,
         # Unlabelled table neighbors are weak evidence. Restrict them to
         # the contact header and prefer a direct URL over a bare cell.
         tab_handle = ""
-        in_skills = False
+        outside_contacts = False
+        section_end = BODY_HEADINGS - {"profile", "summary", "professional summary", "objective"}
         for line in text.splitlines():
             heading = re.split(r"[:\t|•;,·]", line, maxsplit=1)[0].strip().casefold()
-            if heading in SKILL_HEADINGS or heading in {"tools", "technologies", "tech stack"}:
-                in_skills = True
+            if heading in section_end or heading in {"tools", "technologies", "tech stack"}:
+                outside_contacts = True
             elif heading in {"contact", "contact information", "contact details", "contact info", "personal details"}:
-                in_skills = False
-            if in_skills:
+                outside_contacts = False
+            if outside_contacts:
                 continue
             for row in re.split(r"[|•;,·]", line):
                 cells = [cell.strip() for cell in row.split("\t") if cell.strip()]
