@@ -24,6 +24,9 @@ export function useAppData() {
   }, []);
 
   const updateProfile = (newProfile: ProfileData) => {
+    // Another tab may have saved or removed the profile while suggestions were open.
+    const saved = secureGet<ProfileData>(STORAGE_KEYS.PROFILE);
+    if (!saved || JSON.stringify(saved) !== JSON.stringify(profile)) return false;
     if (!secureSet(STORAGE_KEYS.PROFILE, newProfile)) return false;
     setProfile(newProfile);
     return true;

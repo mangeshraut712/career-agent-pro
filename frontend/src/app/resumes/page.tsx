@@ -229,7 +229,7 @@ export default function ResumesPage() {
   const applySummary = () => {
     if (!profile || !enhancement || isEnhancing) return;
     if (!updateProfile({ ...profile, summary: enhancement.enhancedSummary })) {
-      toast("Could not save the summary. Please try again.", "error");
+      toast("Could not save the summary. Reload to check the latest profile before retrying.", "error");
       return;
     }
     toast("Summary saved.", "success");
@@ -240,7 +240,7 @@ export default function ResumesPage() {
     const additions = availableSkills.filter((skill) => selectedSkills.includes(skill));
     if (!additions.length) return;
     if (!updateProfile({ ...profile, skills: [...(profile.skills || []), ...additions] })) {
-      toast("Could not save the selected skills. Please try again.", "error");
+      toast("Could not save the selected skills. Reload to check the latest profile before retrying.", "error");
       return;
     }
     setSelectedSkills([]);
