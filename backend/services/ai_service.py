@@ -1024,7 +1024,10 @@ Best regards,
             pair = re.fullmatch(r"(?:github|linkedin)(?: profile)? +(@?[a-z0-9_-]+)\.?", field.strip(), re.I)
             return bool(pair and pair[1].casefold() not in products)
 
+        # A colon and tab may introduce a handle (GitHub: followed by ada)
+        # or a separate labelled contact cell in an extracted table.
         field_break = (
+            r"\t(?=(?:github|linkedin) +@?[a-z0-9_-])|"
             r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
             r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
         )
