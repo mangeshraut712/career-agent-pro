@@ -1010,6 +1010,11 @@ Best regards,
         )
         # Normalize PDF spacing without joining separate lines or table cells.
         text = re.sub(r"[^\S\n\r\t]", " ", text)
+        # A tab immediately after a profile label can introduce its handle.
+        text = re.sub(
+            r"\b(" + network + r"(?:[ \t]+profile)?)[ ]*\t+[ ]*",
+            r"\1 ", text, flags=re.I,
+        )
         field_break = (
             r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
             r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
