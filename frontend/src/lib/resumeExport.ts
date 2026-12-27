@@ -1,5 +1,6 @@
 import axios from "axios";
 
+import { sanitizeProfile } from "@/app/profile/profileData";
 import type { ProfileData } from "@/types/shared";
 
 interface ResumeExportPayload {
@@ -58,8 +59,10 @@ const EXPORTS = {
 type ResumeExportFormat = keyof typeof EXPORTS;
 
 export function toResumeExportPayload(
-  profile: ProfileData,
+  savedProfile: ProfileData,
 ): ResumeExportPayload {
+  // Direct exports may read an older record before the Profile page has opened.
+  const profile = sanitizeProfile(savedProfile);
   const name = profile.name.trim();
   const email = profile.email.trim();
   if (!name || !email) {
@@ -82,7 +85,7 @@ export function toResumeExportPayload(
         .join(" - "),
     })),
     education: (profile.education || []).map((education) => {
-      const year = typeof education.endDate === "string" ? education.endDate.trim() : "";
+      const year = education.endDate.trim();
       return {
         institution: education.institution.trim(),
         degree: education.degree.trim(),

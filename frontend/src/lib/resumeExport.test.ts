@@ -1,7 +1,7 @@
 import axios from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { exportResumeDocx, exportResumePdf } from "./resumeExport";
+import { exportResumeDocx, exportResumePdf, toResumeExportPayload } from "./resumeExport";
 
 vi.mock("axios", () => ({
   default: { post: vi.fn() },
@@ -215,6 +215,40 @@ describe("exportResumePdf", () => {
       }
     },
   );
+
+  it("uses saved legacy year aliases when exporting directly from Resumes", () => {
+    const education = [
+      { ...profile.education[0], graduation_year: "2023" },
+      { ...profile.education[0], year: "2021" },
+      { ...profile.education[0], endDate: "2026", year: "2020" },
+    ];
+    const result = toResumeExportPayload({ ...profile, education });
+    expect(result.education.map((entry) => entry.graduation_year)).toEqual([
+      "2023", "2021", "2026",
+    ]);
+  });
+
+  it("keeps valid rows alongside incomplete entries from an older build", () => {
+    const stored = JSON.parse(JSON.stringify({
+      name: profile.name,
+      email: profile.email,
+      education: [null, { school: "Example", year: "2025" }, ...profile.education],
+      experience: [{ title: "Engineer", company: "Example" }, ...profile.experience],
+      skills: [null, "Python", false],
+    }));
+    const before = JSON.stringify(stored);
+    const result = toResumeExportPayload(stored);
+    expect(result.skills).toEqual(["Python"]);
+    expect(result.education).toEqual([
+      { institution: "Example", degree: "", graduation_year: "2025" },
+      ...profile.education,
+    ]);
+    expect(result.experience[0]).toEqual({
+      role: "Engineer", company: "Example", description: "", duration: "",
+    });
+    expect(result.experience[1].duration).toBe("1842 - 1843");
+    expect(JSON.stringify(stored)).toBe(before);
+  });
 
   it("rejects a graduation year longer than the export schema permits", async () => {
     const education = [{ ...profile.education[0], endDate: "2".repeat(33) }];
