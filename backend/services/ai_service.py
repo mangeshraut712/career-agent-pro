@@ -1010,11 +1010,8 @@ Best regards,
         )
         # Normalize PDF spacing without joining separate lines or table cells.
         text = re.sub(r"[^\S\n\r\t]", " ", text)
-        # A tab immediately after a profile label can introduce its handle.
-        text = re.sub(
-            r"\b(" + network + r"(?:[ \t]+profile)?)[ ]*\t+[ ]*",
-            r"\1 ", text, flags=re.I,
-        )
+        # Keep a tabbed profile label together, without joining arbitrary cells.
+        text = re.sub(r"\b(github|linkedin)[ \t]+profile\b", r"\1 profile", text, flags=re.I)
         field_break = (
             r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
             r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
@@ -1024,14 +1021,31 @@ Best regards,
             "profile", "actions", "learning", "enterprise", "copilot", "pages",
             "desktop", "cli", "codespaces", "projects", "packages", "skills",
         }
+        fallback = ""
         for cell in re.split(field_break, text, flags=re.I):
             match = label.fullmatch(cell.strip())
             if match:
                 handle = match["handle"]
-                explicit = ":" in match["sep"] or match["at"]
-                if explicit or handle.casefold() not in products:
+                if ":" in match["sep"] or match["at"]:
                     return handle
-        return ""
+                if handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I):
+                    fallback = fallback or handle
+
+        # Bare adjacent cells are ambiguous. Accept a two-cell row or a
+        # sequence of labelled contact pairs, never an arbitrary skills row.
+        for line in text.splitlines():
+            cells = [cell.strip() for cell in line.split("\t") if cell.strip()]
+            if len(cells) < 2 or len(cells) % 2 or not all(
+                re.fullmatch(CONTACT_LABEL + ":?", key, re.I) for key in cells[::2]
+            ):
+                continue
+            for key, value in zip(cells[::2], cells[1::2]):
+                match = label.fullmatch(f"{key} {value}")
+                if match and (match["at"] or (
+                    value.casefold() not in products and not re.fullmatch(CONTACT_LABEL, value, re.I)
+                )):
+                    return fallback or match["handle"]
+        return fallback
 
     @staticmethod
     def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
