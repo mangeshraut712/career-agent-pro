@@ -99,6 +99,27 @@ def test_to_latex_renders_resume_export_data_models_and_escapes(linkedin, expect
     assert r"\cvitem{Core Skills}{Python, C++, Distributed \& Cloud}" in latex
 
 
+@pytest.mark.parametrize("resume_type", [ResumeData, ResumeExportData])
+def test_latex_leaves_missing_years_blank_and_keeps_supplied_dates(resume_type):
+    resume = resume_type(
+        name="Example",
+        email="example@example.org",
+        summary="",
+        experience=[],
+        education=[
+            {"institution": "North", "degree": "BA"},
+            {"institution": "South", "degree": "MS", "graduation_year": None},
+            {"institution": "East", "degree": "PhD", "graduation_year": "2025 & 2026"},
+        ],
+        skills=[],
+    )
+
+    latex = ExportService.to_latex(resume)
+    assert r"\cventry{}{BA}{North}{}{}{}" in latex
+    assert r"\cventry{}{MS}{South}{}{}{}" in latex
+    assert r"\cventry{2025 \& 2026}{PhD}{East}{}{}{}" in latex
+
+
 def test_to_latex_rejects_blank_name():
     resume = ResumeData(
         name="   ",

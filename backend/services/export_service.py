@@ -328,7 +328,7 @@ class ExportService:
                     edu = _export_mapping(education)
                     if edu is None:
                         continue
-                    year = escape_latex(str(edu.get('graduation_year', '')))
+                    year = escape_latex(edu.get('graduation_year'))
                     degree = escape_latex(edu.get('degree', ''))
                     institution = escape_latex(edu.get('institution', ''))
                     latex += f"\\cventry{{{year}}}{{{degree}}}{{{institution}}}{{}}{{}}{{}}\n"
