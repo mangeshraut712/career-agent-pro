@@ -1014,34 +1014,37 @@ Best regards,
         text = re.sub(r"[^\S\n\r\t]", " ", text)
         # Keep a tabbed profile label together, without joining arbitrary cells.
         text = re.sub(r"\b(github|linkedin)[ \t]+profile\b", r"\1 profile", text, flags=re.I)
+        # Explicit labels and @handles can disambiguate product names.
+        products = {
+            "profile", "actions", "learning", "enterprise", "copilot", "pages",
+            "desktop", "cli", "codespaces", "projects", "packages", "skills",
+        }
         # PDF extraction may wrap a value below its explicit label.
         def join_wrapped(match: re.Match) -> str:
             # A blank contact can sit directly above the next résumé section.
-            following = match[2].strip().casefold()
-            if following in BODY_HEADINGS or following in STANDALONE_HEADINGS:
+            first = re.split(r"[:\t|•;,·]", match[2], maxsplit=1)[0].strip().casefold()
+            if (
+                first in BODY_HEADINGS or first in STANDALONE_HEADINGS or first in products
+                or first in CONTACT_HEADINGS or first in {"github", "tools", "technologies", "tech stack"}
+            ):
                 return match[0]
             return match[1] + " "
 
         text = re.sub(
-            r"\b(" + network + r"(?: profile)? *:) *\r?\n[ \t]*(?![ \t]|" + CONTACT_LABEL + r" *:)"
+            r"\b(" + network + r"(?: profile)? *:) *(?:\r\n?|\n)[ \t]*(?![ \t]|" + CONTACT_LABEL + r" *:)"
             r"(?=([^\r\n]*))",
             join_wrapped, text, flags=re.I,
         )
         # Isolate complete bracketed contacts while retaining path checks.
         text = re.sub(
             r"\(([^()\r\n]*)\)|\[([^\[\]\r\n]*)\]",
-            lambda m: "|" + (m[1] if m[1] is not None else m[2]) + "|",
+            lambda m: m[0] if m[1] and m[1].isdigit() else "|" + (m[1] if m[1] is not None else m[2]) + "|",
             text,
         )
         field_break = (
             r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
             r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
         )
-        # Explicit labels and @handles can disambiguate product names.
-        products = {
-            "profile", "actions", "learning", "enterprise", "copilot", "pages",
-            "desktop", "cli", "codespaces", "projects", "packages", "skills",
-        }
         fallback = ""
         # Unlabelled table neighbors are weak evidence. Restrict them to
         # the contact header and prefer a direct URL over a bare cell.
@@ -1065,16 +1068,23 @@ Best regards,
             ):
                 section = "body"
             elif section == "intro":
-                # A name or email can precede the labels in a contact table.
-                cells = re.split(r"[\t|•;,·]", line)
+                # Only table columns may pair a bare label with a neighbor.
+                # A comma-separated list of tools is not a contact table.
+                cells = re.split(r"\t| \| ", line)
                 contact_row = any(
-                    re.fullmatch(CONTACT_LABEL, cell.partition(":")[0].strip(), re.I)
-                    or re.fullmatch(r"(?:github|linkedin)(?: profile)? +@?[a-z0-9_-]+", cell.strip(), re.I)
-                    for cell in cells
+                    re.fullmatch(CONTACT_LABEL + r" *:.*", cell.strip(), re.I)
+                    or re.fullmatch(r"(?:github|linkedin)(?: profile)? +@?[a-z0-9_-]+\.?", cell.strip(), re.I)
+                    or (i + 1 < len(cells) and re.fullmatch(CONTACT_LABEL, cell.strip(), re.I))
+                    for i, cell in enumerate(cells)
                 )
-                if not contact_row:
-                    if not re.fullmatch(r"[^\s@]+@[^\s@]+|[+()\d .-]{7,}", line.strip()):
-                        section = "body"
+                phone = (
+                    re.fullmatch(r"[+()\d .-]+", line.strip())
+                    and 7 <= sum(c.isdigit() for c in line) <= 15
+                    and not re.fullmatch(r"\d{4}\s*-\s*\d{4}", line.strip())
+                )
+                inline_heading = heading in STANDALONE_HEADINGS and line.partition(":")[2].strip()
+                if not (contact_row or phone or inline_heading or re.fullmatch(r"[^\s@]+@[^\s@]+", line.strip())):
+                    section = "body"
 
             for cell in re.split(field_break, line, flags=re.I):
                 match = label.fullmatch(cell.strip())
@@ -1091,6 +1101,18 @@ Best regards,
                     intro_handle = intro_handle or handle
             if section == "body":
                 continue
+            # The Word extractor emits " | " for adjacent cells. Treat
+            # a two-cell contact row like a tabbed pair, without bridging
+            # empty cells or guessing across unrelated contact fields.
+            cells = [cell.strip() for cell in line.split(" | ")]
+            if len(cells) == 2 and re.fullmatch(network + r"(?: profile)? *:?", cells[0], re.I):
+                first = cells[1].casefold()
+                if (
+                    first not in products and first not in COMMON_TOOLS
+                    and first not in BODY_HEADINGS and first not in STANDALONE_HEADINGS
+                    and not re.fullmatch(CONTACT_LABEL, first, re.I)
+                ):
+                    line = cells[0].rstrip(":").strip() + "\t" + cells[1]
             for row in re.split(r"[|•;,·]", line):
                 cells = [cell.strip() for cell in row.split("\t") if cell.strip()]
                 for key, value in zip(cells, cells[1:]):
