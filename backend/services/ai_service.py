@@ -999,7 +999,7 @@ Best regards,
         )
         profile = re.compile(
             r"(?<![\w.@/-])(?:https?://)?" + path +
-            r"([a-z0-9_-]+)/?(?=$|[\s?#,;|•<>)\]]|\.(?:\s|$))",
+            r"([a-z0-9_-]+)/?(?=$|[\s?#,;|•·<>)\]]|\.(?:\s|$))",
             re.I,
         )
         link = profile.search(text)
@@ -1043,15 +1043,6 @@ Best regards,
             "desktop", "cli", "codespaces", "projects", "packages", "skills",
         }
         fallback = ""
-        for cell in re.split(field_break, text, flags=re.I):
-            match = label.fullmatch(cell.strip())
-            if match:
-                handle = match["handle"]
-                if ":" in match["sep"] or match["at"]:
-                    return handle
-                if handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I):
-                    fallback = fallback or handle
-
         # Unlabelled table neighbors are weak evidence. Restrict them to
         # the contact header and prefer a direct URL over a bare cell.
         tab_handle = ""
@@ -1068,14 +1059,36 @@ Best regards,
                 # A profile heading may introduce a contact table. Once prose
                 # starts, do not treat later topic lists as account names.
                 section = "intro"
-                continue
             elif (
                 heading in BODY_HEADINGS or heading in {"tools", "technologies", "tech stack"}
-                or (heading in STANDALONE_HEADINGS and not (heading == "portfolio" and ":" in line))
+                or (heading in STANDALONE_HEADINGS and not line.partition(":")[2].strip())
             ):
                 section = "body"
-            elif section == "intro" and not re.fullmatch(CONTACT_LABEL, heading, re.I):
-                section = "body"
+            elif section == "intro":
+                # A name or email can precede the labels in a contact table.
+                cells = re.split(r"[\t|•;,·]", line)
+                contact_row = any(
+                    re.fullmatch(CONTACT_LABEL, cell.partition(":")[0].strip(), re.I)
+                    or re.fullmatch(r"(?:github|linkedin)(?: profile)? +@?[a-z0-9_-]+", cell.strip(), re.I)
+                    for cell in cells
+                )
+                if not contact_row:
+                    if not re.fullmatch(r"[^\s@]+@[^\s@]+|[+()\d .-]{7,}", line.strip()):
+                        section = "body"
+
+            for cell in re.split(field_break, line, flags=re.I):
+                match = label.fullmatch(cell.strip())
+                if not match:
+                    continue
+                handle = match["handle"]
+                if ":" in match["sep"] or match["at"]:
+                    return handle
+                if handle.casefold() in products or re.fullmatch(CONTACT_LABEL, handle, re.I):
+                    continue
+                if section == "header":
+                    fallback = fallback or handle
+                elif section == "intro" and handle.casefold() not in COMMON_TOOLS:
+                    intro_handle = intro_handle or handle
             if section == "body":
                 continue
             for row in re.split(r"[|•;,·]", line):
