@@ -15,7 +15,7 @@ it.each(["changed", "removed"])("does not overwrite a profile %s since analysis"
   else secureRemove(key);
 
   act(() => {
-    expect(result.current.updateProfile({ ...original, summary: "Draft" })).toBe(false);
+    expect(result.current.updateProfile({ ...original, summary: "Draft" })).toBe("stale");
   });
   expect(secureGet(key)).toEqual(state === "changed" ? newer : null);
 });
@@ -24,8 +24,8 @@ it("accepts successive edits from the same profile", () => {
   secureSet(key, original);
   const { result } = renderHook(useAppData);
   const edited = { ...original, summary: "Reviewed" };
-  act(() => { expect(result.current.updateProfile(edited)).toBe(true); });
+  act(() => { expect(result.current.updateProfile(edited)).toBe("saved"); });
   const final = { ...edited, skills: ["Go", "SQL"] };
-  act(() => { expect(result.current.updateProfile(final)).toBe(true); });
+  act(() => { expect(result.current.updateProfile(final)).toBe("saved"); });
   expect(secureGet(key)).toEqual(final);
 });

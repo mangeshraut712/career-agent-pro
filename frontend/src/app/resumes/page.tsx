@@ -228,8 +228,14 @@ export default function ResumesPage() {
 
   const applySummary = () => {
     if (!profile || !enhancement || isEnhancing) return;
-    if (!updateProfile({ ...profile, summary: enhancement.enhancedSummary })) {
-      toast("Could not save the summary. Reload to check the latest profile before retrying.", "error");
+    const result = updateProfile({ ...profile, summary: enhancement.enhancedSummary });
+    if (result !== "saved") {
+      toast(
+        result === "stale"
+          ? "Profile changed or unavailable. Copy your summary before reloading to review the latest profile."
+          : "Could not save the summary. Try again without reloading.",
+        "error",
+      );
       return;
     }
     toast("Summary saved.", "success");
@@ -239,8 +245,14 @@ export default function ResumesPage() {
     if (!profile || isEnhancing) return;
     const additions = availableSkills.filter((skill) => selectedSkills.includes(skill));
     if (!additions.length) return;
-    if (!updateProfile({ ...profile, skills: [...(profile.skills || []), ...additions] })) {
-      toast("Could not save the selected skills. Reload to check the latest profile before retrying.", "error");
+    const result = updateProfile({ ...profile, skills: [...(profile.skills || []), ...additions] });
+    if (result !== "saved") {
+      toast(
+        result === "stale"
+          ? "Profile changed or unavailable. Note your skill choices before reloading to review the latest profile."
+          : "Could not save the selected skills. Try again without reloading.",
+        "error",
+      );
       return;
     }
     setSelectedSkills([]);

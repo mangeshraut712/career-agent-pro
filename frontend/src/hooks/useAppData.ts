@@ -23,13 +23,13 @@ export function useAppData() {
     loadData();
   }, []);
 
-  const updateProfile = (newProfile: ProfileData) => {
+  const updateProfile = (newProfile: ProfileData): "saved" | "stale" | "failed" => {
     // Another tab may have saved or removed the profile while suggestions were open.
     const saved = secureGet<ProfileData>(STORAGE_KEYS.PROFILE);
-    if (!saved || JSON.stringify(saved) !== JSON.stringify(profile)) return false;
-    if (!secureSet(STORAGE_KEYS.PROFILE, newProfile)) return false;
+    if (!saved || JSON.stringify(saved) !== JSON.stringify(profile)) return "stale";
+    if (!secureSet(STORAGE_KEYS.PROFILE, newProfile)) return "failed";
     setProfile(newProfile);
-    return true;
+    return "saved";
   };
 
   return { currentJob, profile, isLoading, updateProfile };

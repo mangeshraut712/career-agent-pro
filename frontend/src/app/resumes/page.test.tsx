@@ -73,7 +73,7 @@ describe("ResumesPage exports", () => {
     mocks.exportResumePdf.mockReset().mockResolvedValue(undefined);
     mocks.toast.mockReset();
     mocks.post.mockReset();
-    mocks.updateProfile.mockReset().mockReturnValue(true);
+    mocks.updateProfile.mockReset().mockReturnValue("saved");
     mocks.currentJob = null;
     profile.skills = ["Python"];
   });
@@ -198,15 +198,28 @@ describe("ResumesPage exports", () => {
     expect(mocks.updateProfile).not.toHaveBeenCalled();
   });
 
+  it.each(["stale", "failed"])("explains a %s summary save without losing the draft", async (status) => {
+    mocks.updateProfile.mockReturnValueOnce(status);
+    draft();
+    const apply = await screen.findByRole("button", { name: /apply ai edit/i });
+    fireEvent.click(apply);
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.stringMatching(status === "stale" ? /copy.*before reloading/i : /try again without reloading/i),
+      "error",
+    );
+    fireEvent.click(apply);
+    expect(mocks.toast).toHaveBeenLastCalledWith("Summary saved.", "success");
+  });
+
   it("keeps selected skills available for retry if storage refuses the update", async () => {
-    mocks.updateProfile.mockReturnValueOnce(false);
+    mocks.updateProfile.mockReturnValueOnce("failed");
     draft();
     const sql = await screen.findByRole("checkbox", { name: "SQL" });
     fireEvent.click(sql);
     const save = screen.getByRole("button", { name: /add selected skills/i });
     fireEvent.click(save);
     expect(sql).toBeChecked();
-    expect(mocks.toast).toHaveBeenLastCalledWith(expect.any(String), "error");
+    expect(mocks.toast).toHaveBeenLastCalledWith(expect.stringMatching(/try again without reloading/i), "error");
     fireEvent.click(save);
     expect(mocks.toast).toHaveBeenLastCalledWith(expect.any(String), "success");
     expect(sql).not.toBeChecked();
