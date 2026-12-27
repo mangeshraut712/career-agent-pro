@@ -1054,10 +1054,15 @@ Best regards,
         # Unlabelled table neighbors are weak evidence. Restrict them to
         # the contact header and prefer a direct URL over a bare cell.
         tab_handle = ""
+        in_skills = False
         for line in text.splitlines():
             heading = re.split(r"[:\t|•;,·]", line, maxsplit=1)[0].strip().casefold()
-            if heading in BODY_HEADINGS or heading in {"tools", "technologies", "tech stack"}:
-                break
+            if heading in SKILL_HEADINGS or heading in {"tools", "technologies", "tech stack"}:
+                in_skills = True
+            elif heading in {"contact", "contact information", "contact details", "contact info", "personal details"}:
+                in_skills = False
+            if in_skills:
+                continue
             for row in re.split(r"[|•;,·]", line):
                 cells = [cell.strip() for cell in row.split("\t") if cell.strip()]
                 for key, value in zip(cells, cells[1:]):
