@@ -987,6 +987,32 @@ Best regards,
         return ""
 
     @staticmethod
+    def _profile_handle(text: str, network: str) -> str:
+        """Read a direct profile URL or a labelled handle, never a repository path."""
+        path = r"linkedin\.com/in/" if network == "linkedin" else r"github\.com/"
+        profile = re.compile(
+            r"(?<![\w.@/-])(?:https?://)?(?:www\.)?" + path +
+            r"([a-z0-9_-]+)/?(?=$|[\s?#,;|•<>)\]]|\.(?:\s|$))",
+            re.I,
+        )
+        link = profile.search(text)
+        if link:
+            return link.group(1)
+        label = re.compile(
+            network + r"(?:[ \t]+profile)?(?P<sep>[ \t]*:[ \t]*|[ \t]+)(?P<at>@?)(?P<handle>[a-z0-9_-]+)",
+            re.I,
+        )
+        field_break = r"[\n\r|•;,·]|[ \t](?=(?:linkedin|github)(?: profile)?[ \t]*:)"
+        for cell in re.split(field_break, text, flags=re.I):
+            match = label.fullmatch(cell.strip())
+            if match:
+                handle = match["handle"]
+                explicit = ":" in match["sep"] or match["at"]
+                if explicit or handle.casefold() not in {"profile", "actions", "learning", "enterprise", "copilot", "pages"}:
+                    return handle
+        return ""
+
+    @staticmethod
     def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
         """Clean the input and extract the same contact fields for both upload routes."""
         result = {
@@ -1022,14 +1048,8 @@ Best regards,
         phone_match = re.search(r'(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}', text)
         if phone_match: result["phone"] = phone_match.group().strip()
         
-        # Improved Link Extraction
-        linkedin_match = re.search(r'(linkedin\.com/in/|linkedin:?\s*)([a-zA-Z0-9\-_]+)', text, re.I)
-        if linkedin_match:
-            username = linkedin_match.group(2)
-            result["linkedin"] = username if '/' not in username else username.split('/')[-1]
-
-        github_match = re.search(r'(github\.com/|github:?\s*)([a-zA-Z0-9\-_]+)', text, re.I)
-        if github_match: result["github"] = github_match.group(2)
+        result["linkedin"] = AIService._profile_handle(text, "linkedin")
+        result["github"] = AIService._profile_handle(text, "github")
 
         portfolio_match = re.search(r'(portfolio|website):?\s*(https?://\S+|www\.\S+)', text, re.I)
         if portfolio_match: result["website"] = portfolio_match.group(2)

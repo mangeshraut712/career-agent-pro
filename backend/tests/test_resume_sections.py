@@ -300,6 +300,30 @@ def test_invalid_provider_shape_recovers_local_projects(monkeypatch, endpoint, p
     assert not {"message", "status"}.intersection(data)
 
 
+@pytest.mark.parametrize("endpoint", ["/parse-resume", "/parse-resume-stream"])
+@pytest.mark.parametrize(("contact", "linkedin", "github"), [
+    ("LinkedIn: https://www.linkedin.com/in/ada-l/ | GitHub: https://github.com/Ada-L", "ada-l", "Ada-L"),
+    ("LinkedIn Profile: linkedin.com/in/ada-l?ref=resume\nGitHub Profile github.com/ada", "ada-l", "ada"),
+    ("LinkedIn: ada-l • GitHub: @ada", "ada-l", "ada"),
+    ("LinkedIn ada-l | GitHub ada", "ada-l", "ada"),
+    ("LinkedIn: learning | GitHub @actions", "learning", "actions"),
+    ("GitHub: @ada · LinkedIn: ada-l", "ada-l", "ada"),
+    ("LinkedIn: ada-l GitHub: @ada", "ada-l", "ada"),
+    ("GitHub Enterprise\nGitHub Copilot\nGitHub Pages", "", ""),
+    ("https://example.org/github.com/user | https://examplelinkedin.com/in/name", "", ""),
+    ("Tools include GitHub Enterprise", "", ""),
+    ("GitHub Actions\nhttps://github.com/Ada-L", "", "Ada-L"),
+    ("LinkedIn Learning\nSkills: Python, GitHub Actions", "", ""),
+    ("LinkedIn: https://linkedin.com/company/example | GitHub: https://example.org", "", ""),
+    ("GitHub\nSkills: GitHub Actions\nProjects\nhttps://github.com/other/project", "", ""),
+])
+def test_local_profile_handles(monkeypatch, endpoint, contact, linkedin, github):
+    monkeypatch.setattr("main.ai_service.is_configured", False)
+    result = upload(endpoint, "Alex Example\n" + contact)
+    assert result["linkedin"] == linkedin
+    assert result["github"] == github
+
+
 @pytest.mark.parametrize("configured", [True, False])
 def test_stream_recovery_keeps_same_contact_fields_as_regular_upload(monkeypatch, configured):
     monkeypatch.setattr("main.ai_service.is_configured", configured)

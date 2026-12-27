@@ -321,6 +321,8 @@ Both `/parse-resume` and `/parse-resume-stream` can recover contact details and
 labelled sections locally when the AI provider is unavailable or returns an
 unusable profile. When a partial response omits contact details or gives them
 the wrong type, both routes keep the details extracted from the upload.
+For LinkedIn and GitHub, use direct profile links or labelled handles such as
+`LinkedIn: ada-l | GitHub: @ada`. Repository links are skipped.
 A name can share a header line with links or labelled details such as
 `Phone Number:` and `Email Address:`. Both routes return the
 professional headline as `jobTitle` even if the provider calls it `title`.
