@@ -18,6 +18,7 @@ interface ResumeExportPayload {
   education: Array<{
     institution: string;
     degree: string;
+    graduation_year?: string;
   }>;
 }
 
@@ -38,6 +39,7 @@ const RESUME_EXPORT_LIMITS = {
   education: 50,
   institution: 500,
   degree: 500,
+  graduationYear: 32,
 } as const;
 const EXPORTS = {
   pdf: {
@@ -79,10 +81,14 @@ export function toResumeExportPayload(
         .filter(Boolean)
         .join(" - "),
     })),
-    education: (profile.education || []).map((education) => ({
-      institution: education.institution.trim(),
-      degree: education.degree.trim(),
-    })),
+    education: (profile.education || []).map((education) => {
+      const year = typeof education.endDate === "string" ? education.endDate.trim() : "";
+      return {
+        institution: education.institution.trim(),
+        degree: education.degree.trim(),
+        ...(year ? { graduation_year: year } : {}),
+      };
+    }),
   };
 
   assertResumeExportBounds(payload);
@@ -138,7 +144,12 @@ function assertResumeExportBounds(payload: ResumeExportPayload): void {
         hasExceededLimit(
           education.institution,
           RESUME_EXPORT_LIMITS.institution,
-        ) || hasExceededLimit(education.degree, RESUME_EXPORT_LIMITS.degree),
+        ) ||
+        hasExceededLimit(education.degree, RESUME_EXPORT_LIMITS.degree) ||
+        hasExceededLimit(
+          education.graduation_year,
+          RESUME_EXPORT_LIMITS.graduationYear,
+        ),
     )
   ) {
     tooLarge();

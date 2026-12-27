@@ -251,6 +251,7 @@ graph LR
 3. Navigate to **Jobs** → Paste job posting URL
 4. Go to **Resumes** → Click "Get AI Suggestions"
 5. Review and apply personalized improvements
+   - Check the graduation year for each education entry. PDF and DOCX downloads include saved years and omit blank ones.
 6. Export to PDF/DOCX/LaTeX
 
 ### 2. Cover Letter Generation

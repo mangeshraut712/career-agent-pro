@@ -183,6 +183,47 @@ describe("exportResumePdf", () => {
     },
   );
 
+  it.each([
+    ["PDF", exportResumePdf, "application/pdf"],
+    ["DOCX", exportResumeDocx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  ])(
+    "sends only supplied graduation years to %s",
+    async (_format, exportResume, contentType) => {
+      const degree = profile.education[0];
+      const education = [
+        { ...degree, endDate: "  Expected May 2027  ", startDate: "2025" },
+        { ...degree, endDate: " " },
+        { ...degree, endDate: "2".repeat(32) },
+        degree,
+      ];
+      post.mockResolvedValue({
+        data: new Blob(["valid export"]),
+        headers: { "content-type": contentType },
+      });
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      try {
+        await exportResume("https://api.example", { ...profile, education });
+        const body = post.mock.calls[0][1] as { education: unknown[] };
+        expect(body.education).toStrictEqual([
+          { ...degree, graduation_year: "Expected May 2027" },
+          degree,
+          { ...degree, graduation_year: "2".repeat(32) },
+          degree,
+        ]);
+      } finally {
+        click.mockRestore();
+      }
+    },
+  );
+
+  it("rejects a graduation year longer than the export schema permits", async () => {
+    const education = [{ ...profile.education[0], endDate: "2".repeat(33) }];
+    await expect(
+      exportResumeDocx("https://api.example", { ...profile, education }),
+    ).rejects.toThrow("Resume export data is too large");
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("rejects an incomplete profile before making a request", async () => {
     await expect(
       exportResumePdf("https://api.example", { ...profile, name: " " }),

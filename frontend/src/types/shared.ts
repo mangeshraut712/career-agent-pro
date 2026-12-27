@@ -26,7 +26,7 @@ export interface ProfileData {
     startDate?: string;
     endDate?: string;
   }>;
-  education?: Array<{ institution: string; degree: string }>;
+  education?: Array<{ institution: string; degree: string; endDate?: string }>;
   linkedin?: string;
   title?: string;
 }
