@@ -1019,10 +1019,18 @@ Best regards,
             "profile", "actions", "learning", "enterprise", "copilot", "pages",
             "desktop", "cli", "codespaces", "projects", "packages", "skills",
         }
+        field_break = (
+            r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
+            r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
+        )
+
         # PDF extraction may wrap a value below its explicit label.
         def join_wrapped(match: re.Match) -> str:
             # A blank contact can sit directly above the next résumé section.
-            first = re.split(r"[:\t|•;,·]", match[2], maxsplit=1)[0].strip().removesuffix(".").casefold()
+            # Use the same field boundary as the handle matcher, including
+            # an adjacent contact such as "Actions. Phone: 5550123".
+            field = re.split(field_break, match[2], maxsplit=1, flags=re.I)[0]
+            first = field.partition(":")[0].strip().removesuffix(".").casefold()
             if (
                 first in BODY_HEADINGS or first in STANDALONE_HEADINGS or first in products
                 or first in CONTACT_HEADINGS or first in {"github", "tools", "technologies", "tech stack"}
@@ -1040,10 +1048,6 @@ Best regards,
             r"\(([^()\r\n]*)\)|\[([^\[\]\r\n]*)\]",
             lambda m: m[0] if m[1] and m[1].isdigit() else "|" + (m[1] if m[1] is not None else m[2]) + "|",
             text,
-        )
-        field_break = (
-            r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
-            r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
         )
         fallback = ""
         # Unlabelled table neighbors are weak evidence. Restrict them to
