@@ -116,7 +116,11 @@ class ResumeParser:
                 try:
                     text = file_bytes.decode("utf-8-sig")
                 except UnicodeDecodeError:
-                    text = file_bytes.decode("latin-1", errors="ignore")
+                    # Latin-1 would turn Windows smart quotes and bullets into controls.
+                    try:
+                        text = file_bytes.decode("cp1252")
+                    except UnicodeDecodeError:
+                        text = file_bytes.decode("latin-1")
         except ResumeUploadError:
             raise
         except ValueError:
