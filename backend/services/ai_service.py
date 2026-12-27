@@ -49,6 +49,13 @@ US_LOCATION = re.compile(
 )
 
 
+CONTACT_LABEL = (
+    r"(?:(?:home|work|office|personal|business|primary|secondary|cell|mobile)\s+)?"
+    r"(?:github|linkedin|e-?mail|website|portfolio|phone|cell|mobile|telephone|tel|contact|location)"
+    r"(?:\s+(?:address|number|no\.?|profile|link|url|page|details|info(?:rmation)?))?"
+)
+
+
 class AIService:
     """AI Service using OpenRouter API for resume parsing and enhancement.
     
@@ -961,11 +968,7 @@ Best regards,
         contact_value = re.compile(
             r"(?:^|\s)(?:https?://|www\.|github\.com/|linkedin\.com/|\S+@\S+|\+?\d[\d ().-]{6,})", re.I,
         )
-        contact_label = re.compile(
-            r"(?:^|\s)(?:(?:home|work|office|personal|business|primary|secondary|cell|mobile)\s+)?"
-            r"(?:github|linkedin|e-?mail|website|portfolio|phone|cell|mobile|telephone|tel|contact|location)"
-            r"(?:\s+(?:address|number|no\.?|profile|link|url|page|details|info(?:rmation)?))?$", re.I,
-        )
+        contact_label = re.compile(r"(?:^|\s)" + CONTACT_LABEL + "$", re.I)
         labels = CONTACT_HEADINGS | {"full name", "name"}
         for line in lines[:8]:
             heading = " ".join(re.split(r"[:|]", line, maxsplit=1)[0].casefold().split())
@@ -989,9 +992,12 @@ Best regards,
     @staticmethod
     def _profile_handle(text: str, network: str) -> str:
         """Read a direct profile URL or a labelled handle, never a repository path."""
-        path = r"linkedin\.com/in/" if network == "linkedin" else r"github\.com/"
+        path = (
+            r"(?:(?:www|[a-z]{2})\.)?linkedin\.com/in/"
+            if network == "linkedin" else r"(?:www\.)?github\.com/"
+        )
         profile = re.compile(
-            r"(?<![\w.@/-])(?:https?://)?(?:www\.)?" + path +
+            r"(?<![\w.@/-])(?:https?://)?" + path +
             r"([a-z0-9_-]+)/?(?=$|[\s?#,;|•<>)\]]|\.(?:\s|$))",
             re.I,
         )
@@ -999,16 +1005,26 @@ Best regards,
         if link:
             return link.group(1)
         label = re.compile(
-            network + r"(?:[ \t]+profile)?(?P<sep>[ \t]*:[ \t]*|[ \t]+)(?P<at>@?)(?P<handle>[a-z0-9_-]+)",
+            network + r"(?:[ \t]+profile)?(?P<sep>[ \t]*:[ \t]*|[ \t]+)(?P<at>@?)(?P<handle>[a-z0-9_-]+)\.?",
             re.I,
         )
-        field_break = r"[\n\r|•;,·]|[ \t](?=(?:linkedin|github)(?: profile)?[ \t]*:)"
+        # Normalize PDF spacing without joining separate lines or table cells.
+        text = re.sub(r"[^\S\n\r\t]", " ", text)
+        field_break = (
+            r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
+            r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
+        )
+        # Explicit labels and @handles can disambiguate product names.
+        products = {
+            "profile", "actions", "learning", "enterprise", "copilot", "pages",
+            "desktop", "cli", "codespaces", "projects", "packages", "skills",
+        }
         for cell in re.split(field_break, text, flags=re.I):
             match = label.fullmatch(cell.strip())
             if match:
                 handle = match["handle"]
                 explicit = ":" in match["sep"] or match["at"]
-                if explicit or handle.casefold() not in {"profile", "actions", "learning", "enterprise", "copilot", "pages"}:
+                if explicit or handle.casefold() not in products:
                     return handle
         return ""
 
