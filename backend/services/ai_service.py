@@ -1026,6 +1026,12 @@ Best regards,
             r"(?=([^\r\n]*))",
             join_wrapped, text, flags=re.I,
         )
+        # Isolate complete bracketed contacts while retaining path checks.
+        text = re.sub(
+            r"\(([^()\r\n]*)\)|\[([^\[\]\r\n]*)\]",
+            lambda m: "|" + (m[1] if m[1] is not None else m[2]) + "|",
+            text,
+        )
         field_break = (
             r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
             r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
