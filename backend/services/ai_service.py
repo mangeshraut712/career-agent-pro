@@ -21,6 +21,11 @@ MONTH_YEAR = (
     r'Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
     r'\.?\s*\d{4}\b'
 )
+COMMON_TOOLS = {
+    'python', 'go', 'c', 'c++', 'c#', 'java', 'javascript', 'typescript', 'rust', 'r',
+    'ruby', 'swift', 'kotlin', 'sql', 'react', 'react native', 'node.js', 'next.js',
+    'aws', 'azure', 'google cloud', 'google cloud platform', 'docker', 'kubernetes',
+}
 SKILL_HEADINGS = {"skills", "technical skills", "core skills"}
 PROJECT_HEADINGS = {"projects", "selected projects", "personal projects", "academic projects"}
 WORK_HEADINGS = {
@@ -742,11 +747,7 @@ Best regards,
         lines = [line.strip() for line in text.splitlines() if line.strip() and line.strip().casefold() != 'remote']
         # A single unlabelled tool needs evidence beyond the divider. Include
         # the applicant's own skill names for technologies outside this list.
-        tools = {
-            'python', 'go', 'c', 'c++', 'c#', 'java', 'javascript', 'typescript', 'rust', 'r',
-            'ruby', 'swift', 'kotlin', 'sql', 'react', 'react native', 'node.js', 'next.js',
-            'aws', 'azure', 'google cloud', 'google cloud platform', 'docker', 'kubernetes',
-        }
+        tools = COMMON_TOOLS.copy()
         tools.update(" ".join(skill.casefold().split()) for skill in skills or [])
         year = r'(?:19|20)\d{2}\b'
         separator = r'\s*(?:[–—-]|\bto\b)\s*'
@@ -1054,15 +1055,28 @@ Best regards,
         # Unlabelled table neighbors are weak evidence. Restrict them to
         # the contact header and prefer a direct URL over a bare cell.
         tab_handle = ""
-        outside_contacts = False
-        section_end = BODY_HEADINGS - {"profile", "summary", "professional summary", "objective"}
+        intro_handle = ""
+        section = "header"
+        introductions = {"profile", "summary", "professional summary", "objective"}
         for line in text.splitlines():
+            if not line.strip():
+                continue
             heading = re.split(r"[:\t|•;,·]", line, maxsplit=1)[0].strip().casefold()
-            if heading in section_end or heading in {"tools", "technologies", "tech stack"}:
-                outside_contacts = True
-            elif heading in {"contact", "contact information", "contact details", "contact info", "personal details"}:
-                outside_contacts = False
-            if outside_contacts:
+            if heading in {"contact", "contact information", "contact details", "contact info", "personal details"}:
+                section = "header"
+            elif heading in introductions and section != "body":
+                # A profile heading may introduce a contact table. Once prose
+                # starts, do not treat later topic lists as account names.
+                section = "intro"
+                continue
+            elif (
+                heading in BODY_HEADINGS or heading in {"tools", "technologies", "tech stack"}
+                or (heading in STANDALONE_HEADINGS and not (heading == "portfolio" and ":" in line))
+            ):
+                section = "body"
+            elif section == "intro" and not re.fullmatch(CONTACT_LABEL, heading, re.I):
+                section = "body"
+            if section == "body":
                 continue
             for row in re.split(r"[|•;,·]", line):
                 cells = [cell.strip() for cell in row.split("\t") if cell.strip()]
@@ -1074,8 +1088,12 @@ Best regards,
                     if match["at"]:
                         return handle
                     if handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I):
-                        tab_handle = tab_handle or handle
-        return link.group(1) if link else tab_handle or fallback
+                        if section == "intro":
+                            if handle.casefold() not in COMMON_TOOLS:
+                                intro_handle = intro_handle or handle
+                        else:
+                            tab_handle = tab_handle or handle
+        return link.group(1) if link else tab_handle or fallback or intro_handle
 
     @staticmethod
     def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
