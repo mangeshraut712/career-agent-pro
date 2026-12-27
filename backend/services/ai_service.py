@@ -1045,21 +1045,25 @@ Best regards,
                 if handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I):
                     fallback = fallback or handle
 
-        # Check adjacent tab cells locally. A name or city can share the row.
-        for row in re.split(r"[\n\r|•;,·]", text):
-            if re.match(r"\s*(?:technical +)?skills\b", row, re.I):
-                continue
-            cells = [cell.strip() for cell in row.split("\t") if cell.strip()]
-            for key, value in zip(cells, cells[1:]):
-                match = label.fullmatch(f"{key} {value}")
-                if not match:
-                    continue
-                handle = match["handle"]
-                if match["at"] or (
-                    handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I)
-                ):
-                    return handle
-        return link.group(1) if link else fallback
+        # Unlabelled table neighbors are weak evidence. Restrict them to
+        # the contact header and prefer a direct URL over a bare cell.
+        tab_handle = ""
+        for line in text.splitlines():
+            heading = re.split(r"[:\t|•;,·]", line, maxsplit=1)[0].strip().casefold()
+            if heading in BODY_HEADINGS or heading in {"tools", "technologies", "tech stack"}:
+                break
+            for row in re.split(r"[|•;,·]", line):
+                cells = [cell.strip() for cell in row.split("\t") if cell.strip()]
+                for key, value in zip(cells, cells[1:]):
+                    match = label.fullmatch(f"{key} {value}")
+                    if not match:
+                        continue
+                    handle = match["handle"]
+                    if match["at"]:
+                        return handle
+                    if handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I):
+                        tab_handle = tab_handle or handle
+        return link.group(1) if link else tab_handle or fallback
 
     @staticmethod
     def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
