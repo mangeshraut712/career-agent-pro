@@ -80,7 +80,10 @@ it.each(["jobs", "dashboard"])(
     });
     blockWrite();
     fireEvent.click(remove);
-    expect(toast).toHaveBeenLastCalledWith(expect.any(String), "error");
+    expect(toast).toHaveBeenLastCalledWith(
+      "Could not remove this job. Try again.",
+      "error",
+    );
     expect(remove).toBeInTheDocument();
     fireEvent.click(remove);
     expect(secureGet(STORAGE_KEYS.ANALYZED_JOBS)).toEqual([]);

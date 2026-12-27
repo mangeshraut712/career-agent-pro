@@ -136,7 +136,7 @@ export default function DashboardPage() {
   const deleteTrackedJob = (jobId: string) => {
     const updated = removeStoredJob(storedJobs, jobId);
     if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated)) {
-      toast("Could not save tracker changes. Try again.", "error");
+      toast("Could not remove this job. Try again.", "error");
       return;
     }
     setStoredJobs(updated);
