@@ -1014,9 +1014,17 @@ Best regards,
         # Keep a tabbed profile label together, without joining arbitrary cells.
         text = re.sub(r"\b(github|linkedin)[ \t]+profile\b", r"\1 profile", text, flags=re.I)
         # PDF extraction may wrap a value below its explicit label.
+        def join_wrapped(match: re.Match) -> str:
+            # A blank contact can sit directly above the next résumé section.
+            following = match[2].strip().casefold()
+            if following in BODY_HEADINGS or following in STANDALONE_HEADINGS:
+                return match[0]
+            return match[1] + " "
+
         text = re.sub(
-            r"\b(" + network + r"(?: profile)? *:) *\r?\n[ \t]*(?![ \t]|" + CONTACT_LABEL + r" *:)",
-            r"\1 ", text, flags=re.I,
+            r"\b(" + network + r"(?: profile)? *:) *\r?\n[ \t]*(?![ \t]|" + CONTACT_LABEL + r" *:)"
+            r"(?=([^\r\n]*))",
+            join_wrapped, text, flags=re.I,
         )
         field_break = (
             r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
