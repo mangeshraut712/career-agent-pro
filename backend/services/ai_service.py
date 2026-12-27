@@ -1012,6 +1012,11 @@ Best regards,
         text = re.sub(r"[^\S\n\r\t]", " ", text)
         # Keep a tabbed profile label together, without joining arbitrary cells.
         text = re.sub(r"\b(github|linkedin)[ \t]+profile\b", r"\1 profile", text, flags=re.I)
+        # PDF extraction may wrap a value below its explicit label.
+        text = re.sub(
+            r"\b(" + network + r"(?: profile)? *:) *\r?\n[ \t]*(?![ \t]|" + CONTACT_LABEL + r" *:)",
+            r"\1 ", text, flags=re.I,
+        )
         field_break = (
             r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
             r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
@@ -1031,20 +1036,20 @@ Best regards,
                 if handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I):
                     fallback = fallback or handle
 
-        # Bare adjacent cells are ambiguous. Accept a two-cell row or a
-        # sequence of labelled contact pairs, never an arbitrary skills row.
-        for line in text.splitlines():
-            cells = [cell.strip() for cell in line.split("\t") if cell.strip()]
-            if len(cells) < 2 or len(cells) % 2 or not all(
-                re.fullmatch(CONTACT_LABEL + ":?", key, re.I) for key in cells[::2]
-            ):
+        # Check adjacent tab cells locally. A name or city can share the row.
+        for row in re.split(r"[\n\r|•;,·]", text):
+            if re.match(r"\s*(?:technical +)?skills\b", row, re.I):
                 continue
-            for key, value in zip(cells[::2], cells[1::2]):
+            cells = [cell.strip() for cell in row.split("\t") if cell.strip()]
+            for key, value in zip(cells, cells[1:]):
                 match = label.fullmatch(f"{key} {value}")
-                if match and (match["at"] or (
-                    value.casefold() not in products and not re.fullmatch(CONTACT_LABEL, value, re.I)
-                )):
-                    return fallback or match["handle"]
+                if not match:
+                    continue
+                handle = match["handle"]
+                if match["at"] or (
+                    handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I)
+                ):
+                    return handle
         return fallback
 
     @staticmethod
