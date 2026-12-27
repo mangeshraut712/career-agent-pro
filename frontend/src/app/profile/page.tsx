@@ -63,11 +63,16 @@ function employmentDates(exp: ParsedExperience) {
   // Keep hyphens inside ISO dates and retain ambiguous durations verbatim.
   const duration = exp.duration?.trim() || "";
   const parts = duration.split(/\s+-\s+|\s*[–—]\s*/);
-  const range = parts.length === 2 && parts[0] && parts[1];
-  return {
-    startDate: (range ? parts[0] : duration) || exp.start_date?.trim() || "",
-    endDate: (range ? parts[1] : "") || exp.end_date?.trim() || "",
-  };
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return { startDate: parts[0], endDate: parts[1] };
+  }
+  const startDate = exp.start_date?.trim() || "";
+  const endDate = exp.end_date?.trim() || "";
+  // Preserve standalone dates, but never replace a start date with elapsed time.
+  const fallback = !endDate || (duration !== endDate && /\b\d{4}\b/.test(duration))
+    ? duration
+    : "";
+  return { startDate: startDate || fallback, endDate };
 }
 
 interface ParsedEducation {

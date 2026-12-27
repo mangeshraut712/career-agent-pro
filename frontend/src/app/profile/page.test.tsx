@@ -173,6 +173,29 @@ describe("ProfilePage resume parse", () => {
     expect(toast).toHaveBeenLastCalledWith(expect.any(String), "success");
   });
 
+  it("uses explicit dates when the duration is elapsed time", async () => {
+    stubParse({
+      name: "Alex Example",
+      email: "alex@example.org",
+      experience: [
+        { duration: "2 years", start_date: "Jan 2021", end_date: "Dec 2022" },
+        { duration: "6 months", start_date: "May 2024" },
+        { duration: "2020-01-01", end_date: "2020-01-01" },
+        { duration: "9 months" },
+        { duration: "2020-02-10", end_date: "2022-02-10" },
+        { duration: "2 years", end_date: "May 2023" },
+        { duration: "2018 – 2020", start_date: "2018" },
+      ],
+    });
+    await uploadResume();
+    await waitFor(() => expect(savedProfile()?.experience).toHaveLength(7));
+    const saved = savedProfile()!;
+    expect(toResumeExportPayload(saved).experience.map((item) => item.duration)).toEqual([
+      "Jan 2021 - Dec 2022", "May 2024", "2020-01-01", "9 months",
+      "2020-02-10 - 2022-02-10", "May 2023", "2018 - 2020",
+    ]);
+  });
+
   it("exports only employment dates supplied by the resume", async () => {
     stubParse({
       name: "Alex Example",
