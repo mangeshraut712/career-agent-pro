@@ -1019,6 +1019,11 @@ Best regards,
             "profile", "actions", "learning", "enterprise", "copilot", "pages",
             "desktop", "cli", "codespaces", "projects", "packages", "skills",
         }
+
+        def is_profile_pair(field: str) -> bool:
+            pair = re.fullmatch(r"(?:github|linkedin)(?: profile)? +(@?[a-z0-9_-]+)\.?", field.strip(), re.I)
+            return bool(pair and pair[1].casefold() not in products)
+
         field_break = (
             r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
             r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
@@ -1076,13 +1081,9 @@ Best regards,
                 # A comma-separated list of tools is not a contact table.
                 cells = re.split(r"\t| \| ", line)
                 # Only complete labelled pairs count within punctuation lists.
-                labelled_pair = any(
-                    re.fullmatch(r"(?:github|linkedin)(?: profile)? +@?[a-z0-9_-]+\.?", field.strip(), re.I)
-                    for field in re.split(field_break, line, flags=re.I)
-                )
+                labelled_pair = any(is_profile_pair(field) for field in re.split(field_break, line, flags=re.I))
                 contact_row = labelled_pair or re.fullmatch(CONTACT_LABEL, line.strip(), re.I) or any(
                     re.fullmatch(CONTACT_LABEL + r" *:.*", cell.strip(), re.I)
-                    or re.fullmatch(r"(?:github|linkedin)(?: profile)? +@?[a-z0-9_-]+\.?", cell.strip(), re.I)
                     or (i + 1 < len(cells) and re.fullmatch(CONTACT_LABEL, cell.strip(), re.I))
                     for i, cell in enumerate(cells)
                 )
