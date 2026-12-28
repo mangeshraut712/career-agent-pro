@@ -247,6 +247,7 @@ graph LR
 **Steps:**
 
 1. Go to **Profile** → Upload your resume (PDF/DOCX/TXT)
+   - For TXT, prefer UTF-8. The importer also recognizes UTF-16 and UTF-32 with a byte-order mark. If a file without a marker isn’t valid UTF-8, it tries Windows-1252 for punctuation such as smart quotes, then Latin-1 if Windows-1252 decoding fails.
 2. Watch real-time AI parsing via Server-Sent Events
 3. Navigate to **Jobs** → Paste job posting URL
 4. Go to **Resumes** → Click "Get AI Suggestions"

@@ -137,7 +137,18 @@ def test_resume_parser_txt_utf8_latin1_and_truncation():
 
     latin1_bytes = "José García - Développeur".encode("latin-1")
     decoded = ResumeParser.extract_text(latin1_bytes, "cv.txt")
-    assert "Jos" in decoded
+    assert decoded == "José García - Développeur"
+
+
+@pytest.mark.parametrize("encoding", ["cp1252", "utf-8", "utf-8-sig"])
+def test_txt_resume_preserves_names_and_typographic_punctuation(encoding):
+    resume = "Renée O’Neil\n• Managed €25k – “Café”"
+    assert ResumeParser.extract_text(resume.encode(encoding), "resume.txt") == resume
+
+
+def test_txt_resume_keeps_latin1_bytes_undefined_in_windows_1252():
+    content = b"Jos\xe9\x81"
+    assert ResumeParser.extract_text(content, "resume.txt") == content.decode("latin-1")
 
 
 def test_resume_parser_rejects_empty_or_unsupported_filename():
