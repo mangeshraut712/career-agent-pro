@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   exportResumePdf: vi.fn(),
   toast: vi.fn(),
   post: vi.fn(),
+  updateProfile: vi.fn(),
   currentJob: null as null | {
     title: string;
     company: string;
@@ -37,7 +38,7 @@ vi.mock("@/hooks/useAppData", () => ({
   useAppData: () => ({
     currentJob: mocks.currentJob,
     profile,
-    updateProfile: vi.fn(),
+    updateProfile: mocks.updateProfile,
   }),
 }));
 
@@ -72,6 +73,7 @@ describe("ResumesPage exports", () => {
     mocks.exportResumePdf.mockReset().mockResolvedValue(undefined);
     mocks.toast.mockReset();
     mocks.post.mockReset();
+    mocks.updateProfile.mockReset().mockReturnValue("saved");
     mocks.currentJob = null;
     profile.skills = ["Python"];
   });
@@ -135,6 +137,92 @@ describe("ResumesPage exports", () => {
         "success",
       ),
     );
+  });
+
+  function draft(offline = false, retry = false) {
+    mocks.currentJob = {
+      title: "Engineer",
+      company: "Example",
+      description: "Build interfaces.",
+      requirements: [],
+      skills: ["Python", "JavaScript", "SQL"],
+    };
+    if (offline) mocks.post.mockRejectedValueOnce(new Error("offline"));
+    else mocks.post.mockResolvedValueOnce({
+      data: {
+        tailored_summary: "Proposed summary",
+        section_improvements: {
+          skills: {
+            matched: ["Python"],
+            missing: ["JavaScript", "SQL", " sql ", " PYTHON "],
+            suggested_additions: ["SQL", "JavaScript", "Unlisted"],
+          },
+        },
+      },
+    });
+    if (!retry) render(<ResumesPage />);
+    fireEvent.click(screen.getByRole("button", { name: /draft résumé/i }));
+  }
+
+  it.each([false, true])("applies only the reviewed summary (offline %s)", async (offline) => {
+    draft(offline);
+    fireEvent.click(await screen.findByRole("button", { name: /apply ai edit/i }));
+    expect(mocks.updateProfile).toHaveBeenCalledWith({
+      ...profile,
+      summary: offline
+        ? "Seeking to contribute as Engineer at Example. Built analytical engines."
+        : "Proposed summary",
+    });
+  });
+
+  it.each([false, true])("adds only selected skills and keeps the summary (offline %s)", async (offline) => {
+    draft(offline);
+    const save = await screen.findByRole("button", { name: /add selected skills/i });
+    expect(save).toBeDisabled();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("checkbox", { name: "SQL" }));
+    fireEvent.click(save);
+    expect(mocks.updateProfile).toHaveBeenCalledWith({
+      ...profile,
+      skills: ["Python", "SQL"],
+    });
+    expect(save).toBeDisabled();
+  });
+
+  it("clears skill selections on a new analysis", async () => {
+    draft();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "SQL" }));
+    draft(true, true);
+    await screen.findByText(/Seeking to contribute/);
+    expect(screen.getByRole("checkbox", { name: "SQL" })).not.toBeChecked();
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it.each(["stale", "failed"])("explains a %s summary save without losing the draft", async (status) => {
+    mocks.updateProfile.mockReturnValueOnce(status);
+    draft();
+    const apply = await screen.findByRole("button", { name: /apply ai edit/i });
+    fireEvent.click(apply);
+    expect(mocks.toast).toHaveBeenLastCalledWith(
+      expect.stringMatching(status === "stale" ? /copy.*before reloading/i : /try again without reloading/i),
+      "error",
+    );
+    fireEvent.click(apply);
+    expect(mocks.toast).toHaveBeenLastCalledWith("Summary saved.", "success");
+  });
+
+  it("keeps selected skills available for retry if storage refuses the update", async () => {
+    mocks.updateProfile.mockReturnValueOnce("failed");
+    draft();
+    const sql = await screen.findByRole("checkbox", { name: "SQL" });
+    fireEvent.click(sql);
+    const save = screen.getByRole("button", { name: /add selected skills/i });
+    fireEvent.click(save);
+    expect(sql).toBeChecked();
+    expect(mocks.toast).toHaveBeenLastCalledWith(expect.stringMatching(/try again without reloading/i), "error");
+    fireEvent.click(save);
+    expect(mocks.toast).toHaveBeenLastCalledWith(expect.any(String), "success");
+    expect(sql).not.toBeChecked();
   });
 
   it("does not count Java as JavaScript when the API is unavailable", async () => {

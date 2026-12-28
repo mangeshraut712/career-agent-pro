@@ -77,13 +77,13 @@ interface EnhancementResult {
   matchedSkills: string[];
   missingSkills: string[];
   enhancedSummary: string;
-  suggestedSkillsToAdd: string[];
   section_improvements: SectionImprovements;
 }
 
 export default function ResumesPage() {
   const { toast } = useToast();
   const { currentJob, profile, updateProfile } = useAppData();
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [enhancement, setEnhancement] = useState<EnhancementResult | null>(
@@ -96,6 +96,7 @@ export default function ResumesPage() {
       return;
     }
 
+    setSelectedSkills([]);
     setIsEnhancing(true);
     try {
       const response = await axios.post(`${API_URL}/enhance-resume`, {
@@ -158,8 +159,6 @@ export default function ResumesPage() {
         matchedSkills: sectionImprovements.skills?.matched || [],
         missingSkills: sectionImprovements.skills?.missing || [],
         enhancedSummary: data.tailored_summary || profile.summary || "",
-        suggestedSkillsToAdd:
-          sectionImprovements.skills?.suggested_additions || [],
         section_improvements: sectionImprovements,
       });
 
@@ -195,8 +194,7 @@ export default function ResumesPage() {
         suggestions: ["Mirror JD terminology", "Add missing technologies"],
         matchedSkills: matchedSkills,
         missingSkills: missingSkills,
-        enhancedSummary: `Seeking to contribute as ${currentJob.title} at ${currentJob.company}. ${profile.summary}`,
-        suggestedSkillsToAdd: missingSkills,
+        enhancedSummary: `Seeking to contribute as ${currentJob.title} at ${currentJob.company}. ${profile.summary || ""}`.trim(),
         section_improvements: {
           summary: {
             current: profile.summary || "",
@@ -218,23 +216,47 @@ export default function ResumesPage() {
     }
   };
 
-  const applyAISuggestions = () => {
-    if (!profile || !enhancement) return;
-    const currentSkills = new Set(
-      profile.skills?.map((s) => s.toLowerCase()) || [],
-    );
-    const newSkills = [...(profile.skills || [])];
-    enhancement.suggestedSkillsToAdd.forEach((skill) => {
-      if (!currentSkills.has(skill.toLowerCase())) newSkills.push(skill);
-    });
-    const updatedProfile = {
-      ...profile,
-      skills: newSkills,
-      summary: enhancement.enhancedSummary || profile.summary,
-    };
+  // A skill missing from the profile is a job requirement, not a qualification.
+  const availableSkills: string[] = [];
+  for (const item of enhancement?.missingSkills ?? []) {
+    const skill = typeof item === "string" ? item.trim() : "";
+    if (!skill || profile?.skills?.some((known) => skillsMatch(known, skill))) continue;
+    if (!availableSkills.some((known) => skillsMatch(known, skill))) {
+      availableSkills.push(skill);
+    }
+  }
 
-    updateProfile(updatedProfile);
-    toast("Profile synchronized with recommendations", "success");
+  const applySummary = () => {
+    if (!profile || !enhancement || isEnhancing) return;
+    const result = updateProfile({ ...profile, summary: enhancement.enhancedSummary });
+    if (result !== "saved") {
+      toast(
+        result === "stale"
+          ? "Profile changed or unavailable. Copy your summary before reloading to review the latest profile."
+          : "Could not save the summary. Try again without reloading.",
+        "error",
+      );
+      return;
+    }
+    toast("Summary saved.", "success");
+  };
+
+  const addSelectedSkills = () => {
+    if (!profile || isEnhancing) return;
+    const additions = availableSkills.filter((skill) => selectedSkills.includes(skill));
+    if (!additions.length) return;
+    const result = updateProfile({ ...profile, skills: [...(profile.skills || []), ...additions] });
+    if (result !== "saved") {
+      toast(
+        result === "stale"
+          ? "Profile changed or unavailable. Note your skill choices before reloading to review the latest profile."
+          : "Could not save the selected skills. Try again without reloading.",
+        "error",
+      );
+      return;
+    }
+    setSelectedSkills([]);
+    toast("Selected skills saved.", "success");
   };
 
   const exportResume = async (format: "pdf" | "docx") => {
@@ -466,7 +488,8 @@ export default function ResumesPage() {
                         </h3>
                         <AppleButton
                           variant="secondary"
-                          onClick={applyAISuggestions}
+                          onClick={applySummary}
+                          disabled={isEnhancing || !enhancement.enhancedSummary}
                           size="sm"
                           className="font-bold text-xs border-indigo-500/20 text-indigo-600"
                         >
@@ -480,22 +503,23 @@ export default function ResumesPage() {
 
                     {/* Skill Sync Unit */}
                     <AppleCard className="p-8 border-border/40 rounded-[2.5rem]">
-                      <div className="flex items-center justify-between mb-8">
+                      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
                         <div>
                           <h3 className="font-bold text-lg mb-1">
-                            Knowledge Node Synchronization
+                            Review job skills
                           </h3>
                           <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">
-                            Bridging profile gaps for ATS prioritization
+                            Select only skills you have.
                           </p>
                         </div>
                         <AppleButton
                           variant="primary"
                           size="sm"
-                          onClick={applyAISuggestions}
+                          onClick={addSelectedSkills}
+                          disabled={isEnhancing || !selectedSkills.length}
                           className="bg-emerald-500 hover:bg-emerald-600 font-bold px-6"
                         >
-                          Sync All
+                          Add selected skills
                         </AppleButton>
                       </div>
 
@@ -519,16 +543,27 @@ export default function ResumesPage() {
                         <div className="space-y-4">
                           <span className="text-[10px] font-black uppercase tracking-widest text-orange-500 flex items-center gap-2">
                             <AlertCircle size={12} /> Optimization Req. (
-                            {enhancement.missingSkills.length})
+                            {availableSkills.length})
                           </span>
                           <div className="flex flex-wrap gap-2">
-                            {enhancement.missingSkills.map((s, i) => (
-                              <span
-                                key={i}
-                                className="px-3 py-1.5 rounded-xl bg-orange-500/5 border border-orange-500/10 text-[11px] font-bold text-orange-700"
+                            {availableSkills.map((skill) => (
+                              <label
+                                key={skill}
+                                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-orange-500/5 border border-orange-500/10 text-sm font-medium"
                               >
-                                {s}
-                              </span>
+                                <input
+                                  type="checkbox"
+                                  checked={selectedSkills.includes(skill)}
+                                  disabled={isEnhancing}
+                                  onChange={(event) => {
+                                    const checked = event.target.checked;
+                                    setSelectedSkills((current) => checked
+                                      ? [...current, skill]
+                                      : current.filter((item) => item !== skill));
+                                  }}
+                                />
+                                <span className="break-all">{skill}</span>
+                              </label>
                             ))}
                           </div>
                         </div>

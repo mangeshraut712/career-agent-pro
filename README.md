@@ -250,7 +250,8 @@ graph LR
    - For TXT, prefer UTF-8. The importer also recognizes UTF-16 and UTF-32 with a byte-order mark. If a file without a marker isn’t valid UTF-8, it tries Windows-1252 for punctuation such as smart quotes, then Latin-1 if Windows-1252 decoding fails.
 2. Watch real-time AI parsing via Server-Sent Events
 3. Navigate to **Jobs** → Paste job posting URL
-4. Go to **Resumes** → Click "Get AI Suggestions"
+4. Go to **Resumes** and click **Draft résumé**.
+   - **Apply AI Edit** saves the suggested summary only. Select job skills you have and click **Add selected skills** to save them separately.
 5. Review and apply personalized improvements
    - Check the graduation year for each education entry. PDF and DOCX downloads include saved years and omit blank ones. Older profiles can also supply the year through `graduation_year` or `year` without being saved again.
 6. Export to PDF/DOCX/LaTeX
