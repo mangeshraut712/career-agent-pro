@@ -21,6 +21,11 @@ MONTH_YEAR = (
     r'Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
     r'\.?\s*\d{4}\b'
 )
+COMMON_TOOLS = {
+    'python', 'go', 'c', 'c++', 'c#', 'java', 'javascript', 'typescript', 'rust', 'r',
+    'ruby', 'swift', 'kotlin', 'sql', 'react', 'react native', 'node.js', 'next.js',
+    'aws', 'azure', 'google cloud', 'google cloud platform', 'docker', 'kubernetes',
+}
 SKILL_HEADINGS = {"skills", "technical skills", "core skills"}
 PROJECT_HEADINGS = {"projects", "selected projects", "personal projects", "academic projects"}
 WORK_HEADINGS = {
@@ -46,6 +51,13 @@ US_LOCATION = re.compile(
     r"[A-Z][\w'.’-]*(?: [A-Z][\w'.’-]*)*,\s*"
     r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|'
     r'MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)(?: \d{5})?'
+)
+
+
+CONTACT_LABEL = (
+    r"(?:(?:home|work|office|personal|business|primary|secondary|cell|mobile)[^\S\r\n]+)?"
+    r"(?:github|linkedin|e-?mail|website|portfolio|phone|cell|mobile|telephone|tel|contact|location)"
+    r"(?:[^\S\r\n]+(?:address|number|no\.?|profile|link|url|page|details|info(?:rmation)?))?"
 )
 
 
@@ -745,11 +757,7 @@ Best regards,
         lines = [line.strip() for line in text.splitlines() if line.strip() and line.strip().casefold() != 'remote']
         # A single unlabelled tool needs evidence beyond the divider. Include
         # the applicant's own skill names for technologies outside this list.
-        tools = {
-            'python', 'go', 'c', 'c++', 'c#', 'java', 'javascript', 'typescript', 'rust', 'r',
-            'ruby', 'swift', 'kotlin', 'sql', 'react', 'react native', 'node.js', 'next.js',
-            'aws', 'azure', 'google cloud', 'google cloud platform', 'docker', 'kubernetes',
-        }
+        tools = COMMON_TOOLS.copy()
         tools.update(" ".join(skill.casefold().split()) for skill in skills or [])
         year = r'(?:19|20)\d{2}\b'
         separator = r'\s*(?:[–—-]|\bto\b)\s*'
@@ -971,11 +979,7 @@ Best regards,
         contact_value = re.compile(
             r"(?:^|\s)(?:https?://|www\.|github\.com/|linkedin\.com/|\S+@\S+|\+?\d[\d ().-]{6,})", re.I,
         )
-        contact_label = re.compile(
-            r"(?:^|\s)(?:(?:home|work|office|personal|business|primary|secondary|cell|mobile)\s+)?"
-            r"(?:github|linkedin|e-?mail|website|portfolio|phone|cell|mobile|telephone|tel|contact|location)"
-            r"(?:\s+(?:address|number|no\.?|profile|link|url|page|details|info(?:rmation)?))?$", re.I,
-        )
+        contact_label = re.compile(r"(?:^|\s)" + CONTACT_LABEL + "$", re.I)
         labels = CONTACT_HEADINGS | {"full name", "name"}
         for line in lines[:8]:
             heading = " ".join(re.split(r"[:|]", line, maxsplit=1)[0].casefold().split())
@@ -995,6 +999,160 @@ Best regards,
                     if not any(skip in candidate.lower() for skip in ['summary', 'skills', 'experience', 'resume', 'cv']):
                         return candidate
         return ""
+
+    @staticmethod
+    def _profile_handle(text: str, network: str) -> str:
+        """Read a direct profile URL or a labelled handle, never a repository path."""
+        path = (
+            r"(?:(?:www|[a-z]{2})\.)?linkedin\.com/in/"
+            if network == "linkedin" else r"(?:www\.)?github\.com/"
+        )
+        profile = re.compile(
+            r"(?<![\w.@/-])(?:https?://)?" + path +
+            r"([a-z0-9_-]+)/?(?=$|[\s?#,;|•·<>)\]]|\.(?:\s|$))",
+            re.I,
+        )
+        link = profile.search(text)
+        if link:
+            # An earlier explicit contact may precede a reference's profile.
+            text = text[:link.start()]
+        label = re.compile(
+            network + r"(?:[ \t]+profile)?(?P<sep>[ \t]*:[ \t]*|[ \t]+)(?P<at>@?)(?P<handle>[a-z0-9_-]+)\.?",
+            re.I,
+        )
+        # Normalize PDF spacing without joining separate lines or table cells.
+        text = re.sub(r"[^\S\n\r\t]", " ", text)
+        # Keep a tabbed profile label together, without joining arbitrary cells.
+        text = re.sub(r"\b(github|linkedin)[ \t]+profile\b", r"\1 profile", text, flags=re.I)
+        # Explicit labels and @handles can disambiguate product names.
+        products = {
+            "profile", "actions", "learning", "enterprise", "copilot", "pages",
+            "desktop", "cli", "codespaces", "projects", "packages", "skills",
+        }
+
+        def is_profile_pair(field: str) -> bool:
+            pair = re.fullmatch(r"(?:github|linkedin)(?: profile)? +(@?[a-z0-9_-]+)\.?", field.strip(), re.I)
+            return bool(pair and pair[1].casefold() not in products)
+
+        # A colon and tab may introduce a handle (GitHub: followed by ada)
+        # or a separate labelled contact cell in an extracted table.
+        field_break = (
+            r"\t(?=(?:github|linkedin) +@?[a-z0-9_-])|"
+            r"[\n\r|•;,·]|(?<!:)\t|(?<=\s)[/–—-](?=\s)"
+            r"|[ /\t](?=" + CONTACT_LABEL + r"[ \t]*:)"
+        )
+
+        # PDF extraction may wrap a value below its explicit label.
+        def join_wrapped(match: re.Match) -> str:
+            # A blank contact can sit directly above the next résumé section.
+            # Use the same field boundary as the handle matcher, including
+            # an adjacent contact such as "Actions. Phone: 5550123".
+            field = re.split(field_break, match[2], maxsplit=1, flags=re.I)[0]
+            first = field.partition(":")[0].strip().removesuffix(".").casefold()
+            if (
+                first in BODY_HEADINGS or first in STANDALONE_HEADINGS or first in products
+                or first in CONTACT_HEADINGS or first in {"github", "tools", "technologies", "tech stack"}
+            ):
+                return match[0]
+            return match[1] + " "
+
+        text = re.sub(
+            r"\b(" + network + r"(?: profile)? *:) *(?:\r\n?|\n)[ \t]*(?![ \t]|" + CONTACT_LABEL + r" *:)"
+            r"(?=([^\r\n]*))",
+            join_wrapped, text, flags=re.I,
+        )
+        # Isolate complete bracketed contacts while retaining path checks.
+        text = re.sub(
+            r"\(([^()\r\n]*)\)|\[([^\[\]\r\n]*)\]",
+            lambda m: m[0] if m[1] and m[1].isdigit() else "|" + (m[1] if m[1] is not None else m[2]) + "|",
+            text,
+        )
+        fallback = ""
+        # Unlabelled table neighbors are weak evidence. Restrict them to
+        # the contact header and prefer a direct URL over a bare cell.
+        tab_handle = ""
+        intro_handle = ""
+        section = "header"
+        introductions = {"profile", "summary", "professional summary", "objective"}
+        for line in text.splitlines():
+            if not line.strip():
+                continue
+            heading = re.split(r"[:\t|•;,·]", line, maxsplit=1)[0].strip().casefold()
+            if heading in {"contact", "contact information", "contact details", "contact info", "personal details"}:
+                section = "header"
+            elif heading in introductions and section != "body":
+                # A profile heading may introduce a contact table. Once prose
+                # starts, do not treat later topic lists as account names.
+                section = "intro"
+            elif (
+                heading in BODY_HEADINGS or heading in {"tools", "technologies", "tech stack"}
+                or (heading in STANDALONE_HEADINGS and not line.partition(":")[2].strip())
+            ):
+                section = "body"
+            elif section == "intro":
+                # Only table columns may pair a bare label with a neighbor.
+                # A comma-separated list of tools is not a contact table.
+                cells = re.split(r"\t| \| ", line)
+                # Only complete labelled pairs count within punctuation lists.
+                labelled_pair = any(is_profile_pair(field) for field in re.split(field_break, line, flags=re.I))
+                contact_row = labelled_pair or re.fullmatch(CONTACT_LABEL, line.strip(), re.I) or any(
+                    re.fullmatch(CONTACT_LABEL + r" *:.*", cell.strip(), re.I)
+                    or (i + 1 < len(cells) and re.fullmatch(CONTACT_LABEL, cell.strip(), re.I))
+                    for i, cell in enumerate(cells)
+                )
+                phone = (
+                    re.fullmatch(r"[+()\d .-]+", line.strip())
+                    and 7 <= sum(c.isdigit() for c in line) <= 15
+                    and not re.fullmatch(r"\d{4}\s*-\s*\d{4}", line.strip())
+                )
+                inline_heading = heading in STANDALONE_HEADINGS and line.partition(":")[2].strip()
+                if not (contact_row or phone or inline_heading or re.fullmatch(r"[^\s@]+@[^\s@]+", line.strip())):
+                    section = "body"
+
+            for cell in re.split(field_break, line, flags=re.I):
+                match = label.fullmatch(cell.strip())
+                if not match:
+                    continue
+                handle = match["handle"]
+                if ":" in match["sep"] or match["at"]:
+                    return handle
+                if handle.casefold() in products or re.fullmatch(CONTACT_LABEL, handle, re.I):
+                    continue
+                if section == "header":
+                    fallback = fallback or handle
+                elif section == "intro" and handle.casefold() not in COMMON_TOOLS:
+                    intro_handle = intro_handle or handle
+            if section == "body":
+                continue
+            # The Word extractor emits " | " for adjacent cells. Treat
+            # a two-cell contact row like a tabbed pair, without bridging
+            # empty cells or guessing across unrelated contact fields.
+            cells = [cell.strip() for cell in line.split(" | ")]
+            if len(cells) == 2 and re.fullmatch(network + r"(?: profile)? *:?", cells[0], re.I):
+                first = cells[1].removesuffix(".").casefold()
+                if (
+                    re.fullmatch(r"@?[a-z0-9_-]+", first)
+                    and first not in products and first not in COMMON_TOOLS
+                    and first not in BODY_HEADINGS and first not in STANDALONE_HEADINGS
+                    and not re.fullmatch(CONTACT_LABEL, first, re.I)
+                ):
+                    line = cells[0].rstrip(":").strip() + "\t" + cells[1]
+            for row in re.split(r"[|•;,·]", line):
+                cells = [cell.strip() for cell in row.split("\t") if cell.strip()]
+                for key, value in zip(cells, cells[1:]):
+                    match = label.fullmatch(f"{key} {value}")
+                    if not match:
+                        continue
+                    handle = match["handle"]
+                    if match["at"]:
+                        return handle
+                    if handle.casefold() not in products and not re.fullmatch(CONTACT_LABEL, handle, re.I):
+                        if section == "intro":
+                            if handle.casefold() not in COMMON_TOOLS:
+                                intro_handle = intro_handle or handle
+                        else:
+                            tab_handle = tab_handle or handle
+        return link.group(1) if link else tab_handle or fallback or intro_handle
 
     @staticmethod
     def _resume_basics(text: str) -> tuple[str, Dict[str, Any]]:
@@ -1032,14 +1190,8 @@ Best regards,
         phone_match = re.search(r'(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}', text)
         if phone_match: result["phone"] = phone_match.group().strip()
         
-        # Improved Link Extraction
-        linkedin_match = re.search(r'(linkedin\.com/in/|linkedin:?\s*)([a-zA-Z0-9\-_]+)', text, re.I)
-        if linkedin_match:
-            username = linkedin_match.group(2)
-            result["linkedin"] = username if '/' not in username else username.split('/')[-1]
-
-        github_match = re.search(r'(github\.com/|github:?\s*)([a-zA-Z0-9\-_]+)', text, re.I)
-        if github_match: result["github"] = github_match.group(2)
+        result["linkedin"] = AIService._profile_handle(text, "linkedin")
+        result["github"] = AIService._profile_handle(text, "github")
 
         portfolio_match = re.search(r'(portfolio|website):?\s*(https?://\S+|www\.\S+)', text, re.I)
         if portfolio_match: result["website"] = portfolio_match.group(2)
