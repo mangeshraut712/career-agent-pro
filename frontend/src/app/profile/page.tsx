@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, type KeyboardEvent } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   User,
@@ -56,6 +56,36 @@ interface ParsedExperience {
   start_date?: string;
   end_date?: string;
   description?: string;
+}
+
+function compactDateRange(duration: string): string[] {
+  const date = /^(?:\d{4}(?:-\d{2}){0,2}|[a-z]{3,9}\.?\s+(?:\d{4}|['’]\d{2})|(?:0?[1-9]|1[0-2])\/(?:\d{2}|\d{4}))$/i;
+  // A dash inside an ISO date is not a separator unless both sides are dates.
+  for (const match of duration.matchAll(/-/g)) {
+    const left = duration.slice(0, match.index).trim();
+    if (!date.test(left)) continue;
+    const right = duration.slice(match.index + 1).trim();
+    if (date.test(right) || /^(present|current|now|ongoing)$/i.test(right)) return [left, right];
+  }
+  return [duration];
+}
+
+function employmentDates(exp: ParsedExperience) {
+  const duration = exp.duration?.trim() || "";
+  const startDate = exp.start_date?.trim() || "";
+  const endDate = exp.end_date?.trim() || "";
+  const spaced = duration.split(/\s+(?:-|to)\s+|\s*[–—]\s*/i);
+  const parts = spaced.length === 1 ? compactDateRange(duration) : spaced;
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return { startDate: startDate || parts[0], endDate: endDate || parts[1] };
+  }
+  if (/^(present|current|now|ongoing)$/i.test(duration)) {
+    return { startDate, endDate: endDate || duration };
+  }
+  // Never mistake elapsed time for a start when only an end was supplied.
+  const dated = /\b\d{4}\b|['’]\d{2}\b|^(?:0?[1-9]|1[0-2])\/\d{2}$/.test(duration);
+  const fallback = !endDate || (duration !== endDate && dated) ? duration : "";
+  return { startDate: startDate || fallback, endDate };
 }
 
 interface ParsedEducation {
@@ -118,6 +148,15 @@ export default function ProfilePage() {
   const [newSkill, setNewSkill] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [profile, setProfile] = useState<ProfileData>(EMPTY_PROFILE);
+  // Keep asynchronous imports tied to the exact draft the user started with.
+  const currentDraft = useRef<ProfileData | null>(profile);
+  useLayoutEffect(() => {
+    currentDraft.current = profile;
+    return () => {
+      currentDraft.current = null;
+    };
+  }, [profile]);
+
   const [hasMounted, setHasMounted] = useState(false);
   const [parsingMessage, setParsingMessage] = useState("");
 
@@ -159,7 +198,7 @@ export default function ProfilePage() {
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || isParsing) return;
     const validationError = validateResumeFile(file);
     if (validationError) {
       toast(validationError, "error");
@@ -188,13 +227,13 @@ export default function ProfilePage() {
 
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done) throw new Error("Resume stream ended without a completed profile");
 
         const chunk = decoder.decode(value, { stream: true });
         accumulatedData += chunk;
 
         // Process SSE events
-        const lines = accumulatedData.split("\n\n");
+        const lines = accumulatedData.split(/\r?\n\r?\n/);
         accumulatedData = lines.pop() || "";
 
         for (const line of lines) {
@@ -206,16 +245,23 @@ export default function ProfilePage() {
                 event.status === "extracting" ||
                 event.status === "analyzing"
               ) {
-                setParsingMessage(event.message);
+                if (typeof event.message === "string") setParsingMessage(event.message);
               } else if (event.status === "heuristics") {
-                // Live update basic info
-                setProfile((prev) => ({
-                  ...prev,
-                  email: event.data.email || prev.email,
-                  linkedin: event.data.linkedin || prev.linkedin,
-                }));
+                // Provisional fields must never enter the editable or saved draft.
+                setParsingMessage("Reading contact details...");
               } else if (event.status === "completed") {
+                if (!currentDraft.current) return;
+                if (currentDraft.current !== profile) {
+                  toast(
+                    "Your profile changed during upload. Your edits were kept. Upload again to import.",
+                    "error",
+                  );
+                  return;
+                }
                 const parsed = event.data;
+                if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                  throw new Error("Invalid resume data");
+                }
                 const mappedExperience: Experience[] = (
                   parsed.experience || []
                 ).map((exp: ParsedExperience) => ({
@@ -223,10 +269,7 @@ export default function ProfilePage() {
                   company: exp.company || "",
                   role: exp.role || exp.title || "",
                   location: exp.location || "",
-                  startDate:
-                    exp.duration?.split(" - ")[0] || exp.start_date || "",
-                  endDate:
-                    exp.duration?.split(" - ")[1] || exp.end_date || "Present",
+                  ...employmentDates(exp),
                   type: "Full-time",
                   description: exp.description || "",
                 }));
@@ -287,14 +330,16 @@ export default function ProfilePage() {
                     : "Profile updated for this session only. Your browser blocked saving, so it will not survive a reload.",
                   persisted ? "success" : "error",
                 );
+                return;
               }
-            } catch (e) {
-              console.warn("Error parsing chunk", e);
+            } catch {
+              throw new Error("Invalid resume stream event");
             }
           }
         }
       }
     } catch (error: unknown) {
+      if (!currentDraft.current) return;
       console.error("Stream parse error:", error);
       toast("Extraction failed. Please try again or fill manually.", "error");
     } finally {
@@ -484,6 +529,7 @@ export default function ProfilePage() {
                   type="file"
                   accept=".pdf,.docx,.txt"
                   aria-label="Upload resume as PDF, DOCX, or TXT"
+                  disabled={isParsing}
                   onChange={handleFileUpload}
                   className="hidden"
                 />
