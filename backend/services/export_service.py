@@ -87,6 +87,13 @@ def _export_mapping(entry: object) -> dict | None:
     return None
 
 
+def _experience_heading(entry: dict) -> str:
+    """Join only the role and employer the applicant provided."""
+    role = str(entry.get("role") or "").strip()
+    company = str(entry.get("company") or "").strip()
+    return f"{role} at {company}" if role and company else (role or company)
+
+
 class ExportService:
     """Service for exporting resumes to various formats."""
     
@@ -134,9 +141,9 @@ class ExportService:
                     exp = _export_mapping(experience)
                     if exp is None:
                         continue
-                    role = exp.get('role', 'N/A')
-                    company = exp.get('company', 'N/A')
-                    doc.add_heading(f"{role} at {company}", level=2)
+                    heading = _experience_heading(exp)
+                    if heading:
+                        doc.add_heading(heading, level=2)
                     
                     if exp.get('duration'):
                         doc.add_paragraph(exp['duration']).italic = True
@@ -223,9 +230,7 @@ class ExportService:
                     exp = _export_mapping(experience)
                     if exp is None:
                         continue
-                    role = exp.get('role', 'N/A')
-                    company = exp.get('company', 'N/A')
-                    _line(bold, 10, f"{role} at {company}", 7)
+                    _line(bold, 10, _experience_heading(exp), 7)
                     
                     if exp.get('duration'):
                         _line(italic, 9, exp['duration'], 7)
