@@ -38,6 +38,9 @@ _LATEX_ESCAPES = {
     "^": r"\textasciicircum{}",
 }
 
+# FPDF writes Helvetica with WinAnsiEncoding. Use its matching codec for
+# both replacement of unsupported characters and PDF text generation.
+_CORE_FONT_ENCODING = "cp1252"
 _DEJAVU_REGULAR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 _DEJAVU_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _DEJAVU_OBLIQUE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf"
@@ -70,7 +73,7 @@ def pdf_text(text: object, unicode_font: bool) -> str:
     value = "" if text is None else str(text)
     if unicode_font:
         return value
-    return value.encode("latin-1", errors="replace").decode("latin-1")
+    return value.encode(_CORE_FONT_ENCODING, errors="replace").decode(_CORE_FONT_ENCODING)
 
 
 def _export_mapping(entry: object) -> dict | None:
@@ -186,6 +189,8 @@ class ExportService:
             pdf.add_page()
             font = _register_pdf_font(pdf)
             unicode_font = font == "DejaVu"
+            if not unicode_font:
+                pdf.core_fonts_encoding = _CORE_FONT_ENCODING
             bold = "B" if font == "Helvetica" or os.path.exists(_DEJAVU_BOLD) else ""
             italic = "I" if font == "Helvetica" or os.path.exists(_DEJAVU_OBLIQUE) else ""
 
