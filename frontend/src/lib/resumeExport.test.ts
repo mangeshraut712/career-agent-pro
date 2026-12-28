@@ -1,7 +1,7 @@
 import axios from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { exportResumeDocx, exportResumePdf } from "./resumeExport";
+import { exportResumeDocx, exportResumePdf, toResumeExportPayload } from "./resumeExport";
 
 vi.mock("axios", () => ({
   default: { post: vi.fn() },
@@ -182,6 +182,81 @@ describe("exportResumePdf", () => {
       }
     },
   );
+
+  it.each([
+    ["PDF", exportResumePdf, "application/pdf"],
+    ["DOCX", exportResumeDocx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  ])(
+    "sends only supplied graduation years to %s",
+    async (_format, exportResume, contentType) => {
+      const degree = profile.education[0];
+      const education = [
+        { ...degree, endDate: "  Expected May 2027  ", startDate: "2025" },
+        { ...degree, endDate: " " },
+        { ...degree, endDate: "2".repeat(32) },
+        degree,
+      ];
+      post.mockResolvedValue({
+        data: new Blob(["valid export"]),
+        headers: { "content-type": contentType },
+      });
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      try {
+        await exportResume("https://api.example", { ...profile, education });
+        const body = post.mock.calls[0][1] as { education: unknown[] };
+        expect(body.education).toStrictEqual([
+          { ...degree, graduation_year: "Expected May 2027" },
+          degree,
+          { ...degree, graduation_year: "2".repeat(32) },
+          degree,
+        ]);
+      } finally {
+        click.mockRestore();
+      }
+    },
+  );
+
+  it("uses saved legacy year aliases when exporting directly from Resumes", () => {
+    const education = [
+      { ...profile.education[0], graduation_year: "2023" },
+      { ...profile.education[0], year: "2021" },
+      { ...profile.education[0], endDate: "2026", year: "2020" },
+    ];
+    const result = toResumeExportPayload({ ...profile, education });
+    expect(result.education.map((entry) => entry.graduation_year)).toEqual([
+      "2023", "2021", "2026",
+    ]);
+  });
+
+  it("keeps valid rows alongside incomplete entries from an older build", () => {
+    const stored = JSON.parse(JSON.stringify({
+      name: profile.name,
+      email: profile.email,
+      education: [null, { school: "Example", year: "2025" }, ...profile.education],
+      experience: [{ title: "Engineer", company: "Example" }, ...profile.experience],
+      skills: [null, "Python", false],
+    }));
+    const before = JSON.stringify(stored);
+    const result = toResumeExportPayload(stored);
+    expect(result.skills).toEqual(["Python"]);
+    expect(result.education).toEqual([
+      { institution: "Example", degree: "", graduation_year: "2025" },
+      ...profile.education,
+    ]);
+    expect(result.experience[0]).toEqual({
+      role: "Engineer", company: "Example", description: "", duration: "",
+    });
+    expect(result.experience[1].duration).toBe("1842 - 1843");
+    expect(JSON.stringify(stored)).toBe(before);
+  });
+
+  it("rejects a graduation year longer than the export schema permits", async () => {
+    const education = [{ ...profile.education[0], endDate: "2".repeat(33) }];
+    await expect(
+      exportResumeDocx("https://api.example", { ...profile, education }),
+    ).rejects.toThrow("Resume export data is too large");
+    expect(post).not.toHaveBeenCalled();
+  });
 
   it("rejects an incomplete profile before making a request", async () => {
     await expect(

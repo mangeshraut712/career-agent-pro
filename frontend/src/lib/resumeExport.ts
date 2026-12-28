@@ -1,5 +1,6 @@
 import axios from "axios";
 
+import { sanitizeProfile } from "@/app/profile/profileData";
 import type { ProfileData } from "@/types/shared";
 
 interface ResumeExportPayload {
@@ -18,6 +19,7 @@ interface ResumeExportPayload {
   education: Array<{
     institution: string;
     degree: string;
+    graduation_year?: string;
   }>;
 }
 
@@ -38,6 +40,7 @@ const RESUME_EXPORT_LIMITS = {
   education: 50,
   institution: 500,
   degree: 500,
+  graduationYear: 32,
 } as const;
 const EXPORTS = {
   pdf: {
@@ -56,8 +59,10 @@ const EXPORTS = {
 type ResumeExportFormat = keyof typeof EXPORTS;
 
 export function toResumeExportPayload(
-  profile: ProfileData,
+  savedProfile: ProfileData,
 ): ResumeExportPayload {
+  // Direct exports may read an older record before the Profile page has opened.
+  const profile = sanitizeProfile(savedProfile);
   const name = profile.name.trim();
   const email = profile.email.trim();
   if (!name || !email) {
@@ -79,10 +84,14 @@ export function toResumeExportPayload(
         .filter(Boolean)
         .join(" - "),
     })),
-    education: (profile.education || []).map((education) => ({
-      institution: education.institution.trim(),
-      degree: education.degree.trim(),
-    })),
+    education: (profile.education || []).map((education) => {
+      const year = education.endDate.trim();
+      return {
+        institution: education.institution.trim(),
+        degree: education.degree.trim(),
+        ...(year ? { graduation_year: year } : {}),
+      };
+    }),
   };
 
   assertResumeExportBounds(payload);
@@ -138,7 +147,12 @@ function assertResumeExportBounds(payload: ResumeExportPayload): void {
         hasExceededLimit(
           education.institution,
           RESUME_EXPORT_LIMITS.institution,
-        ) || hasExceededLimit(education.degree, RESUME_EXPORT_LIMITS.degree),
+        ) ||
+        hasExceededLimit(education.degree, RESUME_EXPORT_LIMITS.degree) ||
+        hasExceededLimit(
+          education.graduation_year,
+          RESUME_EXPORT_LIMITS.graduationYear,
+        ),
     )
   ) {
     tooLarge();
