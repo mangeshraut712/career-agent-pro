@@ -62,10 +62,11 @@ function employmentDates(exp: ParsedExperience) {
   const duration = exp.duration?.trim() || "";
   const startDate = exp.start_date?.trim() || "";
   const endDate = exp.end_date?.trim() || "";
-  // A compact year range is distinct from an ISO month or full date.
-  const parts = /^\d{4}-\d{4}$/.test(duration)
-    ? duration.split("-")
-    : duration.split(/\s+(?:-|to)\s+|\s*[–—]\s*/i);
+  // Split compact ranges only at a year followed by another date or current marker.
+  // A numeric month or day in an ISO date must stay attached to its year.
+  const parts = duration.split(
+    /\s+(?:-|to)\s+|\s*[–—]\s*|(?<=\b\d{4})\s*-\s*(?=(?:[a-z]{3,9}\.?\s+)?\d{4}$|(?:present|current|now|ongoing)$)/i,
+  );
   if (parts.length === 2 && parts[0] && parts[1]) {
     return { startDate: startDate || parts[0], endDate: endDate || parts[1] };
   }

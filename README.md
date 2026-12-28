@@ -322,6 +322,8 @@ If the connection stops early or you edit the profile while the upload is
 running, the editor keeps your draft. Upload the file again to retry.
 A missing employment end date stays blank. Use an explicit range such as
 `Jan 2024 - Present` or `Jan 2024 to Present` to identify a current role.
+Compact ranges such as `2020-Present` and `Jan 2021-Dec 2022` also work.
+A single ISO date such as `2023-11-24` stays intact.
 Explicit start and end fields take precedence over a less precise range.
 
 Both `/parse-resume` and `/parse-resume-stream` can recover contact details and
