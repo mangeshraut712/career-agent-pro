@@ -173,6 +173,24 @@ describe("ProfilePage resume parse", () => {
     expect(toast).toHaveBeenLastCalledWith(expect.any(String), "success");
   });
 
+  it("keeps both abbreviated month endpoints when the parser supplies only one", async () => {
+    stubParse({
+      name: "Alex Example",
+      email: "alex@example.org",
+      experience: [
+        { start_date: "January 2021", duration: "Jan '21-Dec '22" },
+        { end_date: "December 2022", duration: "Jan ’21-Dec ’22" },
+        { duration: "Sept. ’23-Present" },
+        { duration: "Jan '21" },
+      ],
+    });
+    await uploadResume();
+    await waitFor(() => expect(savedProfile()?.experience).toHaveLength(4));
+    expect(toResumeExportPayload(savedProfile()!).experience.map(item => item.duration)).toEqual([
+      "January 2021 - Dec '22", "Jan ’21 - December 2022", "Sept. ’23 - Present", "Jan '21",
+    ]);
+  });
+
   it("splits compact ISO and slash ranges without duplicating an explicit endpoint", async () => {
     stubParse({
       name: "Alex Example",

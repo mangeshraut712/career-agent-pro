@@ -59,7 +59,7 @@ interface ParsedExperience {
 }
 
 function compactDateRange(duration: string): string[] {
-  const date = /^(?:\d{4}(?:-\d{2}){0,2}|[a-z]{3,9}\.?\s+\d{4}|(?:0?[1-9]|1[0-2])\/(?:\d{2}|\d{4}))$/i;
+  const date = /^(?:\d{4}(?:-\d{2}){0,2}|[a-z]{3,9}\.?\s+(?:\d{4}|['’]\d{2})|(?:0?[1-9]|1[0-2])\/(?:\d{2}|\d{4}))$/i;
   // A dash inside an ISO date is not a separator unless both sides are dates.
   for (const match of duration.matchAll(/-/g)) {
     const left = duration.slice(0, match.index).trim();
