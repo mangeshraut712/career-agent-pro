@@ -173,6 +173,30 @@ describe("ProfilePage resume parse", () => {
     expect(toast).toHaveBeenLastCalledWith(expect.any(String), "success");
   });
 
+  it("keeps compact ranges and abbreviated starts in the saved profile and export", async () => {
+    stubParse({
+      name: "Alex Example",
+      email: "alex@example.org",
+      experience: [
+        { start_date: "Jan 2020", duration: "Jan 2020 to Present" },
+        { start_date: "2020", duration: "2020-2022" },
+        { start_date: "2021", duration: "Present" },
+        { end_date: "2022", duration: "Jan '21" },
+        { end_date: "2023", duration: "05/21" },
+        { start_date: "March 2021", end_date: "April 2023", duration: "2021 - 2023" },
+        { duration: "2021-05" },
+      ],
+    });
+    await uploadResume();
+    await waitFor(() => expect(savedProfile()?.experience).toHaveLength(7));
+    const saved = savedProfile()!;
+    expect(saved.experience[2].endDate).toBe("Present");
+    expect(toResumeExportPayload(saved).experience.map(item => item.duration)).toEqual([
+      "Jan 2020 - Present", "2020 - 2022", "2021 - Present", "Jan '21 - 2022",
+      "05/21 - 2023", "March 2021 - April 2023", "2021-05",
+    ]);
+  });
+
   it("uses explicit dates when the duration is elapsed time", async () => {
     stubParse({
       name: "Alex Example",

@@ -59,19 +59,22 @@ interface ParsedExperience {
 }
 
 function employmentDates(exp: ParsedExperience) {
-  // Only explicit endings establish that a role is current or has ended.
-  // Keep hyphens inside ISO dates and retain ambiguous durations verbatim.
   const duration = exp.duration?.trim() || "";
-  const parts = duration.split(/\s+-\s+|\s*[–—]\s*/);
-  if (parts.length === 2 && parts[0] && parts[1]) {
-    return { startDate: parts[0], endDate: parts[1] };
-  }
   const startDate = exp.start_date?.trim() || "";
   const endDate = exp.end_date?.trim() || "";
-  // Preserve standalone dates, but never replace a start date with elapsed time.
-  const fallback = !endDate || (duration !== endDate && /\b\d{4}\b/.test(duration))
-    ? duration
-    : "";
+  // A compact year range is distinct from an ISO month or full date.
+  const parts = /^\d{4}-\d{4}$/.test(duration)
+    ? duration.split("-")
+    : duration.split(/\s+(?:-|to)\s+|\s*[–—]\s*/i);
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return { startDate: startDate || parts[0], endDate: endDate || parts[1] };
+  }
+  if (/^(present|current|now|ongoing)$/i.test(duration)) {
+    return { startDate, endDate: endDate || duration };
+  }
+  // Never mistake elapsed time for a start when only an end was supplied.
+  const dated = /\b\d{4}\b|['’]\d{2}\b|^(?:0?[1-9]|1[0-2])\/\d{2}$/.test(duration);
+  const fallback = !endDate || (duration !== endDate && dated) ? duration : "";
   return { startDate: startDate || fallback, endDate };
 }
 
