@@ -58,15 +58,24 @@ interface ParsedExperience {
   description?: string;
 }
 
+function compactDateRange(duration: string): string[] {
+  const date = /^(?:\d{4}(?:-\d{2}){0,2}|[a-z]{3,9}\.?\s+\d{4}|(?:0?[1-9]|1[0-2])\/(?:\d{2}|\d{4}))$/i;
+  // A dash inside an ISO date is not a separator unless both sides are dates.
+  for (const match of duration.matchAll(/-/g)) {
+    const left = duration.slice(0, match.index).trim();
+    if (!date.test(left)) continue;
+    const right = duration.slice(match.index + 1).trim();
+    if (date.test(right) || /^(present|current|now|ongoing)$/i.test(right)) return [left, right];
+  }
+  return [duration];
+}
+
 function employmentDates(exp: ParsedExperience) {
   const duration = exp.duration?.trim() || "";
   const startDate = exp.start_date?.trim() || "";
   const endDate = exp.end_date?.trim() || "";
-  // Split compact ranges only at a year followed by another date or current marker.
-  // A numeric month or day in an ISO date must stay attached to its year.
-  const parts = duration.split(
-    /\s+(?:-|to)\s+|\s*[–—]\s*|(?<=\b\d{4})\s*-\s*(?=(?:[a-z]{3,9}\.?\s+)?\d{4}$|(?:present|current|now|ongoing)$)/i,
-  );
+  const spaced = duration.split(/\s+(?:-|to)\s+|\s*[–—]\s*/i);
+  const parts = spaced.length === 1 ? compactDateRange(duration) : spaced;
   if (parts.length === 2 && parts[0] && parts[1]) {
     return { startDate: startDate || parts[0], endDate: endDate || parts[1] };
   }

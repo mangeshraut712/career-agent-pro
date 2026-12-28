@@ -173,6 +173,28 @@ describe("ProfilePage resume parse", () => {
     expect(toast).toHaveBeenLastCalledWith(expect.any(String), "success");
   });
 
+  it("splits compact ISO and slash ranges without duplicating an explicit endpoint", async () => {
+    stubParse({
+      name: "Alex Example",
+      email: "alex@example.org",
+      experience: [
+        { start_date: "2020-01", duration: "2020-01-2022-10" },
+        { end_date: "2022-10-01", duration: "2020-01-29-2022-10-01" },
+        { duration: "2020-01-29-Present" },
+        { duration: "05/21-12/22", end_date: "12/22" },
+        { duration: "05/21" },
+      ],
+    });
+    await uploadResume();
+    await waitFor(() => expect(savedProfile()?.experience).toHaveLength(5));
+    const saved = savedProfile()!;
+    expect(saved.experience[2].startDate).toBe("2020-01-29");
+    expect(saved.experience[2].endDate).toBe("Present");
+    expect(toResumeExportPayload(saved).experience.map(item => item.duration)).toEqual([
+      "2020-01 - 2022-10", "2020-01-29 - 2022-10-01", "2020-01-29 - Present", "05/21 - 12/22", "05/21",
+    ]);
+  });
+
   it("preserves compact current and month ranges alongside explicit dates", async () => {
     stubParse({
       name: "Alex Example",
