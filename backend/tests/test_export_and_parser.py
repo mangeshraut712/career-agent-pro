@@ -188,6 +188,48 @@ def test_docx_resume_text_preserves_interleaved_paragraph_and_table_order():
     )
 
 
+def test_docx_merged_cells_are_read_once_but_equal_cells_are_distinct():
+    import io
+
+    from docx import Document
+
+    doc = Document()
+    table = doc.add_table(rows=3, cols=3)
+    table.cell(0, 0).merge(table.cell(0, 2)).text = "Experience"
+    table.cell(1, 0).merge(table.cell(2, 0)).text = "Example Co"
+    table.cell(1, 1).text = table.cell(2, 1).text = "Team A"
+    table.cell(1, 2).text = "Developer"
+    table.cell(2, 2).text = "Lead"
+    output = io.BytesIO()
+    doc.save(output)
+
+    assert ResumeParser.extract_text(output.getvalue(), "resume.docx") == (
+        "Experience\nExample Co | Team A | Developer\nTeam A | Lead"
+    )
+
+
+def test_docx_nested_table_stays_between_the_surrounding_paragraphs():
+    import io
+
+    from docx import Document
+
+    doc = Document()
+    cell = doc.add_table(rows=1, cols=1).cell(0, 0)
+    cell.text = "Skills"
+    skills = cell.add_table(rows=2, cols=2)
+    skills.cell(0, 0).merge(skills.cell(0, 1)).text = "Languages"
+    skills.cell(1, 0).text = "Python"
+    skills.cell(1, 1).text = "Java"
+    cell.paragraphs[-1].text = "Tools"
+    doc.add_paragraph("Education")
+    output = io.BytesIO()
+    doc.save(output)
+
+    assert ResumeParser.extract_text(output.getvalue(), "resume.docx") == (
+        "Skills\nLanguages\nPython | Java\nTools\nEducation"
+    )
+
+
 def test_unknown_docx_block_preserves_surrounding_text(caplog):
     from docx import Document
 

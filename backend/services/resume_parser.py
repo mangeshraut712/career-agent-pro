@@ -1,5 +1,6 @@
 """Resume parser for extracting text from various file formats."""
 import io
+from collections.abc import Iterator
 from codecs import BOM_UTF16_BE, BOM_UTF16_LE, BOM_UTF32_BE, BOM_UTF32_LE
 import logging
 
@@ -20,6 +21,37 @@ except ImportError:
 from security_utils import MAX_EXTRACTED_CHARS, MAX_PDF_PAGES, ResumeUploadError, validate_resume_filename
 
 logger = logging.getLogger(__name__)
+
+
+def _unique_docx_cells(row, seen):
+    """Yield each logical Word cell once, sharing seen across rows of one table."""
+    for cell in row.cells:
+        # python-docx 1.1.2 and 1.2.0 wrap vertical spans in distinct cell
+        # objects. Only their underlying XML element identifies the same cell.
+        element = cell._tc
+        if element not in seen:
+            seen.add(element)
+            yield cell
+
+
+def _docx_lines(container) -> Iterator[str]:
+    """Visit body and cell paragraphs and tables in document order."""
+    for block in container.iter_inner_content():
+        if isinstance(block, docx.text.paragraph.Paragraph):
+            if block.text.strip():
+                yield block.text
+        elif isinstance(block, docx.table.Table):
+            seen = set()
+            for row in block.rows:
+                values = []
+                for cell in _unique_docx_cells(row, seen):
+                    value = ("\n".join(_docx_lines(cell)) if cell.tables else cell.text).strip()
+                    if value:
+                        values.append(value)
+                if values:
+                    yield " | ".join(values)
+        else:
+            logger.debug("Skipping unknown DOCX block type: %s", type(block).__name__)
 
 
 class ResumeParser:
@@ -67,24 +99,9 @@ class ResumeParser:
         """Extract text from DOCX file."""
         if docx is None:
             raise ResumeUploadError("DOCX parsing requires python-docx to be installed")
-        text = ""
         try:
             doc = docx.Document(io.BytesIO(file_bytes))
-            
-            for block in doc.iter_inner_content():
-                if isinstance(block, docx.text.paragraph.Paragraph):
-                    if block.text.strip():
-                        text += block.text + "\n"
-                elif isinstance(block, docx.table.Table):
-                    for row in block.rows:
-                        row_text = " | ".join(
-                            cell.text.strip() for cell in row.cells if cell.text.strip()
-                        )
-                        if row_text:
-                            text += row_text + "\n"
-                else:
-                    logger.debug("Skipping unknown DOCX block type: %s", type(block).__name__)
-
+            text = "\n".join(_docx_lines(doc))
             if not text.strip():
                 logger.warning("No text extracted from DOCX")
         except ResumeUploadError:
