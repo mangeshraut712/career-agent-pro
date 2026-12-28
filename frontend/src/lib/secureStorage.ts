@@ -106,9 +106,11 @@ export function secureSet<T>(
 /**
  * Securely retrieve data from localStorage
  */
-export function secureGet<T>(key: string): T | null {
+export function secureGet<T>(key: string, ifMissing: T | null = null): T | null {
   try {
     const encoded = localStorage.getItem(`${STORAGE_PREFIX}${key}`);
+    // Only an absent key gets the default. A failed read must stay distinguishable.
+    if (encoded === null) return ifMissing;
     if (!encoded) return null;
 
     // Try to decode as encrypted data

@@ -1,3 +1,6 @@
+import { secureGet } from "./secureStorage";
+import { STORAGE_KEYS } from "./storageKeys";
+
 export const JOB_STATUSES = [
   "analyzing",
   "resume_updated",
@@ -31,7 +34,9 @@ export interface TrackedJobView {
   createdAt: string;
 }
 
-export function withStableIds(jobs: StoredAnalyzedJob[]): StoredAnalyzedJob[] {
+export function withStableIds<T extends object>(
+  jobs: (T & { id?: string })[],
+) {
   // Reserve all saved IDs before assigning any missing or duplicate ones.
   const reserved = new Set(jobs.flatMap((job) => (job.id ? [job.id] : [])));
   const seen = new Set<string>();
@@ -47,6 +52,15 @@ export function withStableIds(jobs: StoredAnalyzedJob[]): StoredAnalyzedJob[] {
     reserved.add(id);
     return { ...job, id };
   });
+}
+
+/** A different tab may have changed the tracker since this page loaded. */
+export function trackerIsCurrent(displayed: readonly object[]): boolean {
+  const saved = secureGet<StoredAnalyzedJob[]>(STORAGE_KEYS.ANALYZED_JOBS, []);
+  if (!Array.isArray(saved) || saved.some((job) => !job || typeof job !== "object")) {
+    return false;
+  }
+  return JSON.stringify(withStableIds(saved)) === JSON.stringify(displayed);
 }
 
 export function isJobStatus(value: unknown): value is JobStatus {

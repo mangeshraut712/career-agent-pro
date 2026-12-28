@@ -24,6 +24,7 @@ import {
   removeStoredJob,
   StoredAnalyzedJob,
   toTrackedJob,
+  trackerIsCurrent,
   updateStoredJobStatus,
   withStableIds,
 } from "@/lib/trackedJobs";
@@ -116,9 +117,16 @@ export default function DashboardPage() {
   }, []);
 
   const updateJobStatus = (jobId: string, status: JobStatus) => {
+    if (!trackerIsCurrent(storedJobs)) {
+      toast("Tracker changed or unavailable. Reload before editing.", "error");
+      return;
+    }
     const updated = updateStoredJobStatus(storedJobs, jobId, status);
+    if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated)) {
+      toast("Could not save tracker changes. Try again.", "error");
+      return;
+    }
     setStoredJobs(updated);
-    secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated);
     const labels = {
       analyzing: "Analyzing",
       resume_updated: "Resume Ready",
@@ -131,9 +139,16 @@ export default function DashboardPage() {
   };
 
   const deleteTrackedJob = (jobId: string) => {
+    if (!trackerIsCurrent(storedJobs)) {
+      toast("Tracker changed or unavailable. Reload before editing.", "error");
+      return;
+    }
     const updated = removeStoredJob(storedJobs, jobId);
+    if (!secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated)) {
+      toast("Could not remove this job. Try again.", "error");
+      return;
+    }
     setStoredJobs(updated);
-    secureSet(STORAGE_KEYS.ANALYZED_JOBS, updated);
     toast("Job removed from tracking", "info");
   };
 

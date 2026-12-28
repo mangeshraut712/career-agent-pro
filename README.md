@@ -495,7 +495,7 @@ Each chain uses `JsonOutputParser` with Pydantic schemas for reliable structured
 
 - **Fit score** is the weighted average of the competency areas the job description actually mentions. A role that only asks for Python can still score 100 when that skill is present. Keywords match whole terms, so Java does not count as JavaScript.
 - **Application decision**: proceed when fit is at least 85 and interest is at least 8; present the role when fit is at least 75 and interest is at least 6; otherwise archive it. A high-interest keyword cannot rescue a weak fit.
-- **Saved jobs** keep their full analysis on the dashboard. Changing an application status or removing a job does not drop the description, skills, or match score, and a saved status is still there after reload.
+- **Saved jobs** keep their full analysis on the dashboard. Changing an application status or removing a job does not drop the description, skills, or match score, and a saved status is still there after reload. If another tab changes the tracker, reload before saving, removing a job or changing its status.
 - **Job URL fetch** follows up to three redirects, and every hop must stay on an allowlisted host that resolves to a public address.
 - **Autofill** leaves work authorization, location, and demographic answers blank unless you supplied them. The API does not default those fields to a city, "Yes", or a demographic category.
 - **Free-text inputs** such as job descriptions are capped (20,000 characters). Bullet batches are capped at 100 items, and request bodies over 12MB are rejected.
