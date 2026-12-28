@@ -676,6 +676,17 @@ Best regards,
         """Parse skills from skills section."""
         skills = []
         category = re.compile(r'(?:^|\s)(?:languages|frameworks|libraries|tools|platforms|databases|technologies)$', re.I)
+        # Remove proficiency notes before their punctuation can create extra skills.
+        text = text.translate(str.maketrans("（）：", "():"))
+        text = re.sub(r'[;；，、؛،]', ',', text)
+
+        def remove_note(note):
+            # Keep a label attached to its colon, even across a wrapped note.
+            if note.group("label_end"):
+                return ":"
+            return "\n" if "\n" in note[0] else ""
+
+        text = re.sub(r'\((?:[^()]|\([^()]*\))*\)(?P<label_end>\s*:)?', remove_note, text)
         for group in re.split(r'[\n|•○]', text):
             # A colon ends a label, including nested labels. Walk back over
             # adjacent categories without consuming a skill in "Go, Tools:".
@@ -690,7 +701,6 @@ Best regards,
             tokens.extend(labels[-1].split(','))
             for part in tokens:
                 skill = part.strip().lstrip('- ').strip()
-                skill = re.sub(r'\([^)]+\)', '', skill).strip()
                 skill = " ".join(skill.split())
                 # Short names like Go, C, R and Qt are real skills; require a
                 # letter in any script to exclude punctuation and numbers.
