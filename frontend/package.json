@@ -58,7 +58,7 @@
     "zustand": "^5.0.10"
   },
   "overrides": {
-    "minimatch": "^11.0.10"
+    "minimatch": "^11.0.31"
   },
   "devDependencies": {
     "@next/bundle-analyzer": "^16.1.1",
