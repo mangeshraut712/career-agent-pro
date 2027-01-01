@@ -248,6 +248,8 @@ Clarify Python version requirement and add troubleshooting section.
 
 ## 🔄 Pull Request Process
 
+The repository owner may push tested changes directly to `main` or merge an owner-authored PR without approval. The review steps below apply to external contributions.
+
 ### Before Submitting
 
 1. ✅ Ensure all tests pass
@@ -285,7 +287,7 @@ Add screenshots for UI changes
 
 ### Review Process
 
-1. Maintainers will review your PR
+1. Maintainers will review external contributions
 2. Address any requested changes
 3. Once approved, your PR will be merged
 4. Delete your branch after merge
